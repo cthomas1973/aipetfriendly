@@ -29,7 +29,7 @@ import { PetsSection } from './components/PetsSection';
 import { PetPublicProfileSection } from './components/PetPublicProfileSection';
 import { PublicLegalPage, PublicFooter, isPublicLegalRoute } from './components/PublicLegalPages';
 import { SiteHeader, type SiteHeaderItem } from './components/SiteHeader';
-import { appTabHref, isPermanentHome } from './lib/siteRoutes';
+import { appPageTitle, appTabHref, isPermanentHome } from './lib/siteRoutes';
 import { buildAnalyticsPage, trackPageView } from './lib/analytics';
 import { RemindersLandingSection } from './components/RemindersLandingSection';
 import { FoodWeightLandingSection } from './components/FoodWeightLandingSection';
@@ -486,10 +486,16 @@ function AppContent() {
   // activeTab (cambia tambien sin tocar la URL); hasta que haya sesion se usa
   // la pestaña pedida. El retardo descarta renders intermedios (p. ej. atras/
   // adelante, donde activeTab se alinea con la URL un render despues).
+  // El titulo de la pantalla se fija antes de emitir el evento: la Home y las
+  // secciones no tienen titulo propio y conservarian el de la pagina anterior.
   const analyticsTab = isTabHomeRoute ? (user ? activeTab : requestedTab) : null;
   const lastTrackedPageRef = useRef<string | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => {
+      const screenTitle = appPageTitle(normalizedPath, analyticsTab);
+      if (screenTitle && typeof document !== 'undefined') {
+        document.title = screenTitle;
+      }
       const page = buildAnalyticsPage({
         pathname: normalizedPath,
         tab: analyticsTab,
