@@ -53,7 +53,39 @@ histórico (algunas describen el estado del 9 de diciembre).
   Admin, con los triggers existentes más la guarda de infografías (aprobación completa, recursos
   elegibles y comprobación de bytes por el servidor).
 
+### Cierre operativo (10/12, tarde)
+
+- **Modelo de imágenes:** el pipeline usa `BLOG_IMAGE_MODEL` (precedencia) y, si falta, `AI_IMAGE_MODEL`
+  (`_blog-editorial-pipeline.js`). Ambas están como variables sensibles de producción. Se actualizó el
+  valor de `BLOG_IMAGE_MODEL` a `gpt-image-2.6-sunburst` y se redesplegó producción (`READY`). El
+  valor no se puede releer; se confirmó por resultado: la portada de la corrida de prueba se generó.
+  `AI_IMAGE_MODEL` no se modificó (otros flujos lo usan y su valor no es legible): revisarlo en Vercel.
+- **Meta (diagnóstico de solo lectura, función temporal ya eliminada):** token de página válido, tipo
+  `PAGE`, sin vencimiento, con `pages_show_list`, `instagram_basic`, `instagram_content_publish`,
+  `pages_read_engagement` y `pages_manage_posts`. Página e Instagram coinciden con las cuentas
+  configuradas y el cupo de publicación de Instagram es 0/100. No se publicó nada ni se mostró el token.
+- **Pipeline y corridas retenidas:** de las 528, 410 son «No se pudo verificar la fuente» (29/10–19/11,
+  anteriores al pipeline de candidatos de 076; sin repetición desde el 21/11). Desde el 2/12 la causa fue
+  el modelo `gpt-image-1.5` retirado. Defecto de diseño: `sync_blog_candidate_run_outcome` bloquea 30 días
+  al candidato de **cualquier** corrida retenida, aun por fallos del proveedor; 19 candidatos quedaron
+  bloqueados por ese motivo y se liberaron (solo `next_retry_at`; no se borró ni reejecutó ninguna
+  corrida). Recomendado: una migración que no penalice errores de infraestructura.
+- **Corrida controlada (única, natural):** inició a las 15:24 UTC al cumplirse la elegibilidad y completó
+  a las 15:35 (texto, portada, infografía, cierre). Creó el borrador `1ab4ee6e-…` («Cómo preparar tu hogar
+  para la llegada de un gato») en `draft`; `last_success_at` 15:35:00 y `next_eligible_at` 12/12 03:35 UTC
+  (+36 h exactas). Sin posts publicados ni publicaciones sociales nuevas; 0 programadas.
+- **Textos corregidos:** informe de cambios en
+  `visual-engine/master-catalog/publication-lote5-1.0.2/revision-editorial-cambios.md` (Trabajo, Quedarse,
+  Marcador y Recompensas; «Cómo entrenar» no cambia). No se aplicó ninguno. Aplicarlos requiere tu
+  revisión, la revalidación semántica del flujo existente (`approveRevisionSemantically` +
+  `save_blog_editorial_revision`) y, como el hash depende del orden de claves del jsonb, calcularlo
+  de nuevo leyendo el borrador guardado antes de volver a vincular la composición.
+- **Estados por separado:** generación de borradores (activa, cada 36 h); aprobación editorial (pendiente,
+  humana, 6 borradores); publicación del blog (acción manual en Admin; ninguna realizada); programación o
+  publicación social (ninguna; sin posts en cola).
+
 ### Estado previo (migraciones)
+
 
 - **Aprobaciones visuales:** las 11 escenas con original y las 10 composiciones están
   aprobadas visualmente. La aprobación *completa* de cada composición (checklist de dirección
