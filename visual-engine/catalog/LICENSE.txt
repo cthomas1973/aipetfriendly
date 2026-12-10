@@ -1,0 +1,15 @@
+LicenseRef-AiPetFriendly-Internal
+
+Procedencia: ilustraciones SVG originales escritas para AiPetFriendly el
+2026-12-01 con asistencia de Copilot. No se utilizaron imagenes de terceros
+ni servicios externos de generacion.
+
+Destino: uso y edicion dentro de los productos y contenidos de AiPetFriendly.
+No se declara una licencia publica de redistribucion. Cualquier publicacion
+del catalogo como biblioteca independiente requiere decision del titular.
+Este registro de procedencia no constituye una garantia de exclusividad.
+
+Los recursos se entregan pendientes de revision artistica y de procedencia.
+La aprobacion local no modifica automaticamente su estado en el catalogo.
+La fuente Baloo 2 mantiene su propia licencia OFL, empaquetada por separado.
+El logo oficial no se incluye en esta licencia y conserva su identidad.

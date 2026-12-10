@@ -2,14 +2,43 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const api = vi.hoisted(() => ({ posts: vi.fn(), runs: vi.fn(), products: vi.fn(), save: vi.fn(), pool: vi.fn(async () => []) }));
+const api = vi.hoisted(() => ({ posts: vi.fn(), runs: vi.fn(), products: vi.fn(), save: vi.fn(), pool: vi.fn(async () => []),
+  listInfographics: vi.fn(), previewInfographic: vi.fn(), attachInfographic: vi.fn(), publishInfographic: vi.fn() }));
 vi.mock('../lib/supabase', () => ({ fetchAdminBlogPosts: api.posts, fetchAdminBlogGenerationRuns: api.runs, fetchAdminBlogCandidatePool: api.pool,
-  fetchAllBeneficiosProductos: api.products, updateAdminBlogPost: api.save, deleteAdminBlogPost: vi.fn() }));
+  fetchAllBeneficiosProductos: api.products, updateAdminBlogPost: api.save, deleteAdminBlogPost: vi.fn(),
+  fetchBlogInfographics: api.listInfographics, previewBlogInfographic: api.previewInfographic,
+  attachBlogInfographic: api.attachInfographic, publishBlogInfographic: api.publishInfographic }));
 vi.mock('../data/petGuides', () => ({ getGuidesSortedByDate: () => [] }));
 import { AdminBlogSection } from './AdminBlogSection';
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 describe('revision administrativa real', () => {
+  it('exige revisar la vista previa antes de asociar y publica por el servicio protegido', async () => {
+    api.products.mockResolvedValue([]); api.runs.mockResolvedValue([]);
+    const row = { id: 'post', title: 'Artículo', slug: 'articulo', content: 'Texto', status: 'draft',
+      createdAt: '2026-10-27T18:00:00Z', estimatedReadingTime: 3,
+      editorialMetadata: { editorial_version: 'editorial-v2', quality: { ready: true }, infographic_validation: { valid: true } } };
+    const associated = { ...row, editorialMetadata: { ...row.editorialMetadata,
+      visual_infographic: { id: 'infographic-fixture', version: '1.0.0', editorial_review: 'confirmed' } } };
+    api.posts.mockResolvedValueOnce([row]).mockResolvedValue([associated]);
+    api.listInfographics.mockResolvedValue([{ id: 'infographic-fixture', version: '1.0.0', name: 'Consejos' }]);
+    api.previewInfographic.mockResolvedValue('data:image/png;base64,cHJ1ZWJh');
+    api.attachInfographic.mockResolvedValue(undefined); api.publishInfographic.mockResolvedValue(undefined);
+    render(<AdminBlogSection />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Elegir infografía aprobada' }));
+    fireEvent.change(await screen.findByLabelText('Infografía para este artículo'), { target: { value: 'infographic-fixture@1.0.0' } });
+    expect(await screen.findByAltText('Vista previa de la infografía horizontal')).toBeTruthy();
+    const attach = screen.getByRole('button', { name: 'Asociar al borrador' });
+    expect(attach.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Revisé la imagen completa/ }));
+    fireEvent.click(attach);
+    await waitFor(() => expect(api.attachInfographic).toHaveBeenCalledWith({ blogPostId: 'post', id: 'infographic-fixture', version: '1.0.0' }));
+    await screen.findByText('Infografía asociada al borrador. Revisá el artículo antes de publicarlo.');
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+    await waitFor(() => expect(api.publishInfographic).toHaveBeenCalledWith(expect.objectContaining({ blogPostId: 'post', id: 'infographic-fixture', version: '1.0.0' })));
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
   it('muestra el motivo comprensible cuando se retiene un tema clinico antes de redactar', async () => {
     api.products.mockResolvedValue([]);
     api.posts.mockResolvedValue([]);

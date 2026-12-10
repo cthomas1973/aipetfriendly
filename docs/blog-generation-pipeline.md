@@ -12,10 +12,220 @@ La credencial exclusiva `BLOG_GENERATION_SECRET` vive en Vercel y en Vault, no e
 
 1. `text`: clasifica el tema con la politica editorial antes de consultar fuentes. Rechaza temas clinicos y de urgencia; un tema reformulable debe convertirse en una propuesta cotidiana que se vuelve a validar. Solo entonces consulta una fuente primaria, genera afirmaciones con citas y enlaces inline, comprueba QA independiente y solicita una revision semantica factual.
 2. `cover`: genera portada con el proveedor existente. El objeto Storage usa `generation/{runId}/cover.png`.
-3. `infographic`: compone PNG 1080x1350 mediante un plan visual adaptado al tema: comparacion, escena, ficha, conversacion, linea temporal o relaciones. Usa iconos Lucide, la paleta del sitio y el archivo original del logo oficial con SHA-256 verificado. Las etiquetas cortas tienen un fragmento literal de respaldo en el articulo; no se usa una plantilla universal de tarjetas numeradas. Usa `generation/{runId}/infographic-{contentHash}.png`, preservando las versiones anteriores y reutilizando recursos validos.
+3. `infographic`: compone PNG editorial 1080x2280 con seleccion deterministica de composicion, escenas vectoriales y extractos literales del articulo existente. Reutiliza la paleta del sitio y el archivo original del logo oficial con SHA-256 verificado. El adaptador conserva la firma del renderizador y los controles del pipeline; no modifica investigacion, redaccion ni frecuencia. Usa `generation/{runId}/infographic-{contentHash}.png`, preservando las versiones anteriores y reutilizando recursos validos.
 4. `finalize`: revalida duplicados e inserta el post como `draft` y actualiza el intervalo en una sola transaccion. No existe publicacion automatica.
 
 Los recursos existentes se reutilizan. Cada etapa tiene hasta tres intentos con cinco minutos entre fallos. El progreso y los errores se conservan; una corrida agotada o con un criterio obligatorio fallido queda `retained`. Admin muestra corridas pendientes/retenciones. No se crea un post incompleto cuando falla una imagen.
+
+### Fuentes y versiones de infografias
+
+El texto se convierte a trazados SVG con `opentype.js` y la fuente local
+`api/cron/assets/Baloo2-Bold.ttf`; Sharp rasteriza las curvas y compone el logo.
+No se usan fuentes del sistema ni fuentes externas para el texto. Se comprueba
+cada glifo (incluidos acentos, enie, dieresis y signos) y el ancho real; si el texto
+no cabe sin perder legibilidad, la generacion falla con un motivo explicito.
+
+Todo cambio del renderizador debe incrementar `INFOGRAPHIC_VERSION`, incluido
+en `infographicContentHash`. Sin ese cambio, `ensureGenerationAsset` puede
+reutilizar un PNG anterior aunque el codigo haya sido corregido. La version
+`visual-editorial-v3.1-mobile-scenes` invalida las claves de las versiones 2.x.
+Esto no reemplaza imagenes ni metadatos de articulos ya guardados: requieren
+revision y autorizacion individual para regenerarlos.
+
+Prueba local sin publicar: `node scripts/render-infographic-proof.mjs <salida.png>`.
+Genera el PNG 1080x2280 y su vista movil con el texto de prueba espanol.
+Regresion acotada: `npx vitest run scripts/blog-infographic-text.test.mjs`.
+Incluye renderizado en otro proceso con Fontconfig vacio y comparacion de pixeles.
+El constructor de guias solo normaliza imagenes cargadas mediante Canvas
+(`drawImage`); no genera ni corrige las letras incorporadas en esos archivos.
+
+### Composicion editorial y renovacion local de borradores
+
+`api/cron/_blog-infographic-editorial.js` separa seleccion del tema, extraccion
+de ideas, ilustraciones y composicion. Las selecciones especificas se aplican
+solo cuando todos sus extractos estan presentes en el texto. En otro caso
+se extraen frases completas de apartados, del plan existente o de los puntos
+existentes, con advertencia explicita si deja de aplicar una seleccion especifica.
+No se llaman servicios de IA, no se consultan nuevas fuentes y no se redactan
+articulos. Entre cuatro y seis ideas; sin material suficiente queda pendiente.
+Las composiciones de oficina, aprendizaje alternado, progresion, marcador y
+recompensas son distintas. Las reglas adicionales para gatos, cuidados y
+caracteristicas requieren revision visual con contenido real antes de considerarlas
+validadas para esas tematicas.
+
+El cuerpo usa 44 px sobre 1080 px (15,89 px al mostrar la imagen a 390 px),
+sin reducirlo para encajar. Se verifican glifos, limites, superposicion entre
+textos, formato y dimensiones. Esto no sustituye la inspeccion visual de cada
+PNG completo y movil ni la decision del administrador. Los cuerpos largos
+pueden fallar explicitamente en vez de hacerse ilegibles.
+
+La renovacion es **local y no publica**. Recuperar primero una instantanea
+completa mediante la CLI enlazada en solo lectura:
+
+```powershell
+npx --yes supabase db query --remote --read-only -o json "SELECT * FROM blog_posts WHERE status = 'draft' ORDER BY created_at,id"
+npx --yes supabase db query --remote --read-only -o json "SELECT id,stage,created_at,payload FROM blog_generation_runs WHERE stage = 'retained' AND payload->>'content' IS NOT NULL ORDER BY created_at,id"
+```
+
+Guardar cada salida JSON como UTF-8 sin transformar su contenido. No colocar
+estas instantaneas privadas en `public/` ni en Git. Luego:
+
+```powershell
+node scripts\renew-blog-infographics.mjs --snapshot <borradores.json> --retained <retenidas.json> --out <carpeta-local> --batch-size 2
+node scripts\serve-infographic-review.mjs <carpeta-local> 4319
+```
+
+Cada ejecucion procesa como maximo dos borradores pendientes. Repetir el
+primer comando reanuda los restantes; no reemplaza PNG validado ni originales.
+Se preservan registros completos, portadas e infografias anteriores, junto con
+hashes SHA-256. Las nuevas versiones usan nombre por hash; un original local
+que no coincida provoca error y requiere otra carpeta, no una sobreescritura.
+Las corridas retenidas se inventarian aparte con sus bloqueos originales,
+sin reactivarlas ni convertirlas en posts.
+
+La vista en `http://127.0.0.1:4319` compara anterior/nueva, abre originales,
+fuentes y extractos, alterna 390 px y registra aprobacion/rechazo/revision.
+Las decisiones HTTP se guardan en `decisions.json`, ligadas a la version del
+contenido y PNG. Tambien puede abrirse `index.html` directamente; en ese caso
+se guardan en el navegador y pueden exportarse a JSON. No se transfieren
+automaticamente entre ambas modalidades. Ningun boton escribe en Supabase.
+Aceptar una imagen **no equivale a aprobar ni publicar el articulo**.
+
+Pruebas acotadas (sin la suite completa):
+
+```powershell
+npx vitest run scripts\blog-infographic-editorial.test.mjs scripts\blog-infographic-text.test.mjs scripts\blog-editorial-v2.test.mjs scripts\blog-editorial-pipeline.test.mjs src\components\BlogSection.infographic.test.tsx --maxWorkers 1
+```
+
+Rollback local: restaurar el renderizador y el componente de presentacion
+anteriores; las versiones de Storage y los articulos remotos no se tocaron.
+La aplicacion de una infografia aceptada a un borrador remoto queda fuera de
+este flujo y requiere una operacion autorizada compatible con su snapshot
+y sus controles de aprobacion, sin modificar el texto ni `vet_review`.
+
+### Cierre local del lote de cinco infografias
+
+**Estado vigente:** consultar el [informe de preparación de producción](visual-engine-production-readiness.md)
+y el [paquete local](../visual-engine/master-catalog/publication-lote5-1.0.2/index.html).
+Las diez composiciones ya están aprobadas visualmente; hay cuatro licencias
+verificadas y siete pendientes. Se prepararon derivados PNG/JPEG/WebP, Stories
+exclusivo para infografías y borradores inactivos mediante la migración local 078,
+todavía no aplicada. Las cuatro revisiones editoriales propuestas requieren
+revalidación; ninguna fecha fue activada.
+
+#### Registro del cierre anterior
+
+El siguiente registro describe el estado **anterior** al paquete de derivados y
+borradores; no representa los bloqueos técnicos ni las aprobaciones actuales.
+
+El lote integrado `1.1.0` queda **en revisión, no activado**. Sus diez PNG, escenas,
+artículos, versiones y estados se consultan en el
+[catálogo local](../visual-engine/master-catalog/revision-lote5-1.1.0.html).
+El renderizador de este lote es independiente de portadas, guías, redes habituales
+y del generador editorial normal descrito arriba. No cambia sus horarios ni
+configuración de modelos.
+
+Revisión posterior, guardada solo en el catálogo local: Trabajo, Entrenamiento,
+Marcador y Recompensas `1.1.0` tienen aprobación visual humana de sus ocho PNG.
+Quedarse `1.1.1` corrige únicamente el título a «Aprender a quedarse quieto» y el
+paso 1 a «Pedile que se acueste»; sus dos formatos siguen pendientes.
+La [instantánea actualizada](../visual-engine/master-catalog/revision-lote5-aprobaciones-y-correccion-1.1.1.html)
+permite revisar las correcciones. Las versiones anteriores, once licencias
+pendientes y contenido/aprobación veterinaria de los artículos no cambiaron.
+`visualApproval` es independiente de `approval`: ninguna de estas decisiones
+visuales habilita publicación ni modifica controles remotos.
+
+Archivos preparados en local, incluida la integración anterior conservada:
+
+- Composición y revisión: [plan del lote](../visual-engine/infographic-batch.mjs),
+  [compositor de escenas](../visual-engine/scene-infographic.mjs),
+  [registro local](../visual-engine/infographic-library.mjs),
+  [generación controlada](../scripts/generate-infographic-batch.mjs) y
+  [comando de composición](../scripts/compose-infographic-batch.mjs).
+- Integración pendiente de activar:
+  [servicio administrativo](../api/admin/_infographic-service.js),
+  [endpoint administrativo](../api/admin/infographic-catalog.js),
+  [endpoint público](../api/infographic.js),
+  [Admin Blog](../src/components/AdminBlogSection.tsx),
+  [Admin Publicaciones](../src/components/AdminPublicacionesSection.tsx),
+  [cliente Supabase](../src/lib/supabase.ts) y [tipos](../src/types/index.ts).
+- Persistencia y publicación:
+  [migración 077](../supabase/migrations/077_visual_master_publication_guard.sql),
+  [guarda social](../supabase/functions/_shared/visualInfographicSocial.mjs) y
+  [publicador](../supabase/functions/publish-social-posts/index.ts).
+
+Este cierre no reescribió esa integración productiva anterior: añadió las piezas,
+su preparación local y los bloqueos que deben resolverse después de la revisión.
+El árbol contiene además otros cambios previos; no preparar un commit indiscriminado.
+
+Comprobación de solo lectura del 9 de diciembre de 2026:
+
+- Los cinco artículos continúan en `draft`.
+- No hay publicaciones sociales en `scheduled` ni `processing`; el lote no tiene
+  fechas asignadas. No se inventaron ni modificaron horarios.
+- `blog-generation-pulse` está activo con `* * * * *`; su intervalo de elegibilidad
+  sigue siendo 36 horas y no publica borradores.
+- El workflow `Publish Social Posts` está activo. Mantiene `*/15 * * * *`; las
+  cinco ejecuciones programadas consultadas finalizaron con `success`, incluida
+  [la ejecución de las 13:24:55 UTC](https://github.com/cthomas1973/aipetfriendly/actions/runs/48312015258).
+  Con la cola vacía esto no acredita una publicación efectiva en Meta ni sus permisos.
+- El cron de video de Vercel conserva `30 10 */4 * *`.
+- La migración local [077](../supabase/migrations/077_visual_master_publication_guard.sql)
+  no está aplicada en producción. No se creó ni ejecutó otra migración.
+
+Antes de solicitar activación:
+
+1. Registrar las once licencias, con evidencia individual (las seis aprobaciones
+   visuales de escenas ya constan en el catálogo local). Revisar Quedarse `1.1.1` y resolver la
+   aprobación completa cuando los recursos sean elegibles; las otras cuatro
+   composiciones ya tienen aprobación exclusivamente visual H/V. No transferir licencias de
+   referencias ni convertir `reviewOnly` en una habilitación remota.
+2. Conservar y resolver por revisión editorial las advertencias anteriores de
+   Trabajo, Quedarse, Marcador y Recompensas; no cambiar texto ni `vet_review`
+   dentro del cierre visual. Revalidar el contexto editorial remoto exacto y el
+   hash de cada composición antes de asociarla.
+3. Preparar entrega Instagram compatible: la API oficial exige JPEG; las imágenes
+   de feed admiten 4:5 a 1.91:1, mientras el vertical 9:16 corresponde a Stories.
+   El publicador actual usa imagen de feed y no implementa `STORIES`. Los PNG
+   locales no son una entrega Instagram validada. Mantener el bloqueo hasta
+   implementar y probar una vía exclusiva de infografías, sin recortes de texto,
+   sobrescrituras ni cambios a publicaciones normales.
+4. Solo con aprobación del lote y confirmación de cierre: aplicar 077 siguiendo
+   el procedimiento habitual, desplegar la integración ya preparada de catálogo,
+   endpoint público, Admin y guarda `visualInfographicSocial`, y verificar sus
+   contratos. No hacen falta nuevos secretos para este catálogo: utiliza la
+   autenticación administrativa y configuración de Supabase existentes. El
+   publicador conserva sus secretos Meta y `PUBLISH_SOCIAL_POSTS_API_KEY`.
+   Su presencia no prueba permisos vigentes.
+5. Importar originales y relaciones en orden de dependencia usando la integración
+   administrativa; verificar SHA, formatos y decisiones contra los registros
+   locales antes de registrar cada composición. El upload privado tiene un límite
+   de base64 de 4.300.000 caracteres. Los verticales de Trabajo (4.502.464),
+   Entrenamiento (4.615.096), Quedarse (4.470.868) y Recompensas (4.394.444)
+   lo exceden; los otros seis formatos y las dependencias utilizadas caben.
+   Resolver su transferencia íntegra antes de importar: no sobrescribir PNG,
+   descartar trazabilidad, reducir legibilidad ni limitarse a ampliar el JSON
+   sin comprobar también los límites HTTP de la plataforma.
+   Las aprobaciones locales no se copian como si ya existieran remotamente.
+6. Previsualizar cada horizontal junto al artículo y confirmar revisión editorial.
+   Asignar fechas y redes únicamente cuando el usuario las confirme, mediante el
+   programador existente; no cambiar sus crons. No llamar `publishBlogInfographic`
+   ni crear posts programados como parte de una prueba.
+
+Validación local de este cierre: 29 pruebas dirigidas aprobadas, diez PNG abiertos
+directamente, hashes y dimensiones comprobados, panel revisado en navegador
+(incluido ancho 390 px y bloqueo de aprobación) y `npm run build` exitoso. No se
+ejecutó la suite completa. El build mantuvo sus advertencias de tamaño de chunks,
+dependencia circular y Browserslist; se restauraron exactamente sitemap, feed y
+cachés TypeScript preexistentes.
+
+Reversión no destructiva: antes de activar, basta con no importar ni programar este
+lote. Después de un cierre autorizado, cancelar solo sus posts pendientes, volver
+a la versión anterior de aplicación/Edge y conservar 077, originales, decisiones
+y asociaciones históricas. No usar `DROP`, borrar imágenes ni manipular contenido
+o revisión veterinaria del blog para eludir las guardas. Una asociación que deba
+cambiar requiere el flujo administrativo autorizado y una nueva revisión vigente,
+no una actualización directa que saltee los controles.
 
 La seleccion de temas ya no usa un catalogo fijo (ver "Busqueda autonoma de temas y fuentes"). Si no hay candidatos aptos se retiene la corrida: ampliar la oferta exige fuentes reales aprobadas, nunca generar contenido artificial para llenar una cuota. `api/cron/_editorial-policy.js` es la politica compartida de seleccion y validacion final. Prioriza cuidado cotidiano, organizacion, convivencia, enriquecimiento, viajes, adopcion, tenencia responsable y uso real de herramientas del producto. Excluye diagnosticos, triage de sintomas, tratamientos, medicamentos, urgencias, primeros auxilios, interpretacion de estudios, dietas terapeuticas y procedimientos potencialmente daninos. Un descargo no convierte un tema excluido en permitido.
 

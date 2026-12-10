@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "version": "0.2.0",
+  "resources": [
+    {
+      "id": "aipf.dog.attentive", "name": "Perro atento de pelaje dorado", "category": "dogs",
+      "tags": ["dog", "adult", "attentive", "training"], "themes": ["learning", "companionship", "rewards"],
+      "species": ["dog"], "variants": ["seated-three-quarter"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#DFA450", "#F5E9CE", "#543C30", "#2E7D62"], "dimensions": { "width": 360, "height": 300 },
+      "viewBox": [0, 0, 360, 300], "anchor": [187, 277], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": true,
+      "format": "svg", "file": "assets/dog-attentive.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.dog.resting", "name": "Perro descansando sobre su cama", "category": "dogs",
+      "tags": ["dog", "adult", "rest", "bed"], "themes": ["rest", "home", "learning"],
+      "species": ["dog"], "variants": ["lying-side"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#DFA450", "#F5E9CE", "#543C30", "#92B49D"], "dimensions": { "width": 360, "height": 230 },
+      "viewBox": [0, 0, 360, 230], "anchor": [180, 205], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": true,
+      "format": "svg", "file": "assets/dog-resting.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.person.trainer", "name": "Persona acompañando el aprendizaje", "category": "people",
+      "tags": ["person", "trainer", "kneeling", "reward"], "themes": ["learning", "companionship", "rewards"],
+      "species": ["dog", "cat", "other"], "variants": ["kneeling-three-quarter"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#5F927B", "#BF876B", "#2B5055"], "dimensions": { "width": 280, "height": 340 },
+      "viewBox": [0, 0, 280, 340], "anchor": [134, 315], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": true,
+      "format": "svg", "file": "assets/trainer.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.object.reward-pouch", "name": "Bolsa de premios de entrenamiento", "category": "objects",
+      "tags": ["reward", "pouch", "treats"], "themes": ["learning", "rewards"],
+      "species": ["dog", "cat"], "variants": ["open-three-quarter"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#C58D68", "#325C47", "#EDBC59"], "dimensions": { "width": 180, "height": 210 },
+      "viewBox": [0, 0, 180, 210], "anchor": [90, 192], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": true,
+      "format": "svg", "file": "assets/reward-pouch.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.object.ball", "name": "Pelota texturada de juego", "category": "objects",
+      "tags": ["ball", "toy", "play"], "themes": ["learning", "rewards", "play"],
+      "species": ["dog", "cat"], "variants": ["sage-three-quarter"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#B5D6C8", "#3C746B", "#E3EAD3"], "dimensions": { "width": 180, "height": 160 },
+      "viewBox": [0, 0, 180, 160], "anchor": [91, 141], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": true,
+      "format": "svg", "file": "assets/ball.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.object.routine-notebook", "name": "Cuaderno de práctica cotidiana", "category": "objects",
+      "tags": ["routine", "notebook", "practice"], "themes": ["learning", "organization"],
+      "species": ["dog", "cat", "other"], "variants": ["open-perspective"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#477D60", "#FFFDF2", "#E8B95B"], "dimensions": { "width": 240, "height": 270 },
+      "viewBox": [0, 0, 240, 270], "anchor": [118, 245], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": false,
+      "format": "svg", "file": "assets/routine-notebook.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.scene.home-nook", "name": "Rincón de hogar con luz natural", "category": "scenarios",
+      "tags": ["home", "quiet", "room"], "themes": ["learning", "home", "rest"],
+      "species": ["dog", "cat", "other"], "variants": ["room-three-quarter"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#DCE6D6", "#B5C6AE", "#88B5AB", "#C99372"], "dimensions": { "width": 420, "height": 310 },
+      "viewBox": [0, 0, 420, 310], "anchor": [210, 294], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": false,
+      "format": "svg", "file": "assets/home-nook.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.dog.canelo.seated", "name": "Canelo sentado y atento", "category": "dogs",
+      "tags": ["dog", "adult", "attentive", "training"], "themes": ["learning", "companionship", "rewards"],
+      "species": ["dog"], "variants": ["seated-three-quarter"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#DFA85E", "#BC793F", "#81533A", "#553C30", "#FFF6DF", "#E9D7B5", "#654631", "#26745D", "#EDBC59"],
+      "dimensions": { "width": 360, "height": 300 }, "viewBox": [0, 0, 360, 300],
+      "anchor": [187, 279], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": false,
+      "character": { "id": "aipf.character.canelo", "version": "1.0.0", "pose": "seated", "expression": "attentive", "accessories": ["green-collar", "ochre-round-tag"] },
+      "format": "svg", "file": "assets/canelo-seated.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.dog.canelo.standing", "name": "Canelo parado y atento", "category": "dogs",
+      "tags": ["dog", "adult", "attentive", "training"], "themes": ["learning", "companionship", "rewards"],
+      "species": ["dog"], "variants": ["standing-three-quarter"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#DFA85E", "#BC793F", "#81533A", "#553C30", "#FFF6DF", "#E9D7B5", "#654631", "#26745D", "#EDBC59"],
+      "dimensions": { "width": 400, "height": 300 }, "viewBox": [0, 0, 400, 300],
+      "anchor": [208, 279], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": false,
+      "character": { "id": "aipf.character.canelo", "version": "1.0.0", "pose": "standing", "expression": "attentive", "accessories": ["green-collar", "ochre-round-tag"] },
+      "format": "svg", "file": "assets/canelo-standing.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.dog.canelo.resting", "name": "Canelo descansando sobre su cama", "category": "dogs",
+      "tags": ["dog", "adult", "rest", "bed"], "themes": ["rest", "home", "learning"],
+      "species": ["dog"], "variants": ["lying-three-quarter"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#DFA85E", "#BC793F", "#81533A", "#553C30", "#FFF6DF", "#E9D7B5", "#654631", "#26745D", "#EDBC59", "#81A995"],
+      "dimensions": { "width": 400, "height": 245 }, "viewBox": [0, 0, 400, 245],
+      "anchor": [200, 224], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": false,
+      "character": { "id": "aipf.character.canelo", "version": "1.0.0", "pose": "lying", "expression": "relaxed", "accessories": ["green-collar", "ochre-round-tag"] },
+      "format": "svg", "file": "assets/canelo-resting.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.person.vera.kneeling", "name": "Vera acompanando el entrenamiento", "category": "people",
+      "tags": ["person", "trainer", "kneeling", "reward"], "themes": ["learning", "companionship", "rewards"],
+      "species": ["dog", "cat", "other"], "variants": ["kneeling-three-quarter"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#4B3E32", "#E4B38C", "#C58D6B", "#8DB49A", "#4F856D", "#365951", "#F4E9D0", "#EDBC59"],
+      "dimensions": { "width": 280, "height": 340 }, "viewBox": [0, 0, 280, 340],
+      "anchor": [140, 321], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": false,
+      "character": { "id": "aipf.character.vera", "version": "1.0.0", "pose": "kneeling", "expression": "encouraging", "accessories": ["ochre-hairclip"] },
+      "format": "svg", "file": "assets/vera-kneeling.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.object.training-pouch", "name": "Bolsa de entrenamiento con costuras y premios", "category": "objects",
+      "tags": ["reward", "pouch", "treats"], "themes": ["learning", "rewards"],
+      "species": ["dog", "cat"], "variants": ["open-three-quarter"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#A8B88B", "#7B9368", "#385C48", "#EDBC59"], "dimensions": { "width": 180, "height": 210 },
+      "viewBox": [0, 0, 180, 210], "anchor": [91, 191], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": false,
+      "format": "svg", "file": "assets/training-pouch.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.object.training-ball", "name": "Pelota de entrenamiento con paneles y costuras", "category": "objects",
+      "tags": ["ball", "toy", "play"], "themes": ["learning", "rewards", "play"],
+      "species": ["dog", "cat"], "variants": ["sage-three-quarter"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#6DA591", "#3F7A65", "#EAE4BE", "#365D49"], "dimensions": { "width": 180, "height": 160 },
+      "viewBox": [0, 0, 180, 160], "anchor": [91, 142], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": false,
+      "format": "svg", "file": "assets/training-ball.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    },
+    {
+      "id": "aipf.object.training-notebook", "name": "Cuaderno de entrenamiento con anillas y lapiz", "category": "objects",
+      "tags": ["routine", "notebook", "practice"], "themes": ["learning", "organization"],
+      "species": ["dog", "cat", "other"], "variants": ["open-perspective"], "styleId": "aipf-soft-editorial-v1",
+      "colors": ["#3F735C", "#FFF5DA", "#EDBC59", "#45634E"], "dimensions": { "width": 240, "height": 270 },
+      "viewBox": [0, 0, 240, 270], "anchor": [123, 246], "perspective": "three-quarter", "lighting": "upper-left", "allowMirror": false,
+      "format": "svg", "file": "assets/training-notebook.svg",
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" },
+      "addedAt": "2026-12-01", "version": "1.0.0", "status": "pending"
+    }
+  ]
+}

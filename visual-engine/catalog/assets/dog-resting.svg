@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="230" viewBox="0 0 360 230">
+  <defs>
+    <linearGradient id="coat" x2=".7" y2="1"><stop stop-color="#F2C878"/><stop offset=".6" stop-color="#DFA450"/><stop offset="1" stop-color="#B97736"/></linearGradient>
+    <linearGradient id="bed" x2="0" y2="1"><stop stop-color="#DCE8D5"/><stop offset="1" stop-color="#92B49D"/></linearGradient>
+    <linearGradient id="ear" x2="1" y2="1"><stop stop-color="#98633F"/><stop offset="1" stop-color="#543C30"/></linearGradient>
+    <radialGradient id="shadow"><stop stop-color="#194D40" stop-opacity=".22"/><stop offset="1" stop-color="#194D40" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="180" cy="205" rx="172" ry="18" fill="url(#shadow)"/>
+  <path d="M20 170Q29 133 80 136L295 141Q343 145 339 181Q338 202 303 206H63Q20 202 20 170Z" fill="url(#bed)"/>
+  <ellipse cx="181" cy="167" rx="138" ry="27" fill="#E5D2B9"/>
+  <path d="M79 161Q43 160 42 129Q33 135 40 158Q51 181 88 179" fill="url(#coat)"/>
+  <path d="M69 163Q64 98 117 79Q179 55 215 113L237 151Q227 179 188 176L104 178Q69 179 69 163Z" fill="url(#coat)"/>
+  <path d="M94 118Q107 91 138 88" stroke="#FFE4AD" stroke-width="5" stroke-linecap="round" fill="none" opacity=".8"/>
+  <path d="M202 159Q193 122 219 101Q243 89 264 113L274 139L301 150Q315 164 299 175L238 178Z" fill="url(#coat)"/>
+  <path d="M222 105Q198 94 197 124Q197 157 221 160Q238 155 233 132L235 111Z" fill="url(#ear)"/>
+  <path d="M211 115Q202 135 220 148" stroke="#B18052" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M270 142Q286 142 300 150Q313 158 300 170Q275 182 254 163Z" fill="#F5E9CE"/>
+  <ellipse cx="300" cy="152" rx="9" ry="6" fill="#263E36"/><ellipse cx="298" cy="150" rx="3" ry="1.5" fill="#FFF"/>
+  <path d="M248 135q7 6 14 0M278 168q9 3 14 -1" stroke="#634A35" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <path d="M140 161L197 166Q208 173 198 180H144" fill="#F2D5A2"/>
+  <path d="M159 173v5M171 174v5M183 174v4" stroke="#BE945B" stroke-width="2" stroke-linecap="round"/>
+  <path d="M112 130l8 -4M102 142l9 -3M156 105l7 -1" stroke="#FFE4B6" stroke-width="2" opacity=".65" stroke-linecap="round"/>
+  <path d="M53 184Q174 201 306 184" stroke="#71947F" stroke-width="2" stroke-dasharray="3 7" fill="none" opacity=".6"/>
+</svg>

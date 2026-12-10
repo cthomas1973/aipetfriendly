@@ -5,13 +5,15 @@ import {
   createAdminSocialPost,
   deleteAdminSocialPost,
   fetchAdminSocialPosts,
+  fetchPublishedInfographics,
   generateGuideSocialReel,
   generateSocialPostVideo,
   regenerateBlogPostImage,
+  scheduleInfographicSocial,
   updateAdminSocialPost,
   uploadAdminSocialMedia,
 } from '../lib/supabase';
-import type { SocialPost, SocialPostPlatform, SocialPostTargetStatus } from '../types';
+import type { PublishedInfographic, SocialPost, SocialPostPlatform, SocialPostTargetStatus } from '../types';
 
 // Etapa 1: Facebook, Instagram y YouTube se publican de verdad via el cron
 // publish-social-posts (Edge Function + GitHub Actions cada 15min) cuando
@@ -96,6 +98,11 @@ export function AdminPublicacionesSection() {
   const [editingSourceRefId, setEditingSourceRefId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [file, setFile] = useState<File | null>(null);
+  const [assetMode, setAssetMode] = useState<'upload' | 'infographic'>('upload');
+  const [infographics, setInfographics] = useState<PublishedInfographic[]>([]);
+  const [infographicKey, setInfographicKey] = useState('');
+  const [infographicFormat, setInfographicFormat] = useState<'horizontal' | 'vertical'>('horizontal');
+  const [loadingInfographics, setLoadingInfographics] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewIsVideo, setPreviewIsVideo] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -108,6 +115,17 @@ export function AdminPublicacionesSection() {
   const [imageRegenerated, setImageRegenerated] = useState(false);
   const [generatingVideo, setGeneratingVideo] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
+  const selectedInfographic = infographics.find((item) => `${item.id}@${item.version}` === infographicKey);
+
+  useEffect(() => {
+    if (showForm && !editingId && assetMode === 'infographic') {
+      const query = selectedInfographic
+        ? new URLSearchParams({ id: selectedInfographic.id, version: selectedInfographic.version, format: infographicFormat })
+        : null;
+      setPreviewUrl(query ? `/api/infographic?${query}` : null);
+      setPreviewIsVideo(false);
+    }
+  }, [showForm, editingId, assetMode, infographicKey, infographicFormat, infographics]);
 
   const load = useCallback(async () => {
     try {
@@ -182,6 +200,9 @@ export function AdminPublicacionesSection() {
     setEditingSourceRefId(null);
     setForm(EMPTY_FORM);
     setFile(null);
+    setAssetMode('upload');
+    setInfographicKey('');
+    setInfographicFormat('horizontal');
     setPreviewUrl(null);
     setPreviewIsVideo(false);
     resetRegenState();
@@ -221,6 +242,8 @@ export function AdminPublicacionesSection() {
     setEditingSourceRefId(null);
     setForm(EMPTY_FORM);
     setFile(null);
+    setAssetMode('upload');
+    setInfographicKey('');
     setPreviewUrl(null);
     setPreviewIsVideo(false);
     resetRegenState();
@@ -234,6 +257,21 @@ export function AdminPublicacionesSection() {
     setFile(selected);
     setPreviewUrl(selected ? URL.createObjectURL(selected) : null);
     setPreviewIsVideo(Boolean(selected?.type.startsWith('video/')));
+  };
+
+  const chooseInfographic = async () => {
+    setLoadingInfographics(true);
+    setError(null);
+    try {
+      setInfographics(await fetchPublishedInfographics());
+      setInfographicKey('');
+      setFile(null);
+      setAssetMode('infographic');
+    } catch (ex) {
+      setError(ex instanceof Error ? ex.message : 'No se pudo cargar las infografias publicadas.');
+    } finally {
+      setLoadingInfographics(false);
+    }
   };
 
   const handleRegenerateImage = async () => {
@@ -297,7 +335,7 @@ export function AdminPublicacionesSection() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SyntheticEvent, saveAsDraft = false) => {
     e.preventDefault();
     setError(null);
     setMsg(null);
@@ -307,12 +345,13 @@ export function AdminPublicacionesSection() {
       return;
     }
 
-    if (!editingId && !file) {
-      setError('Elegi una imagen o video para publicar.');
+    if (!editingId && ((assetMode === 'upload' && !file) || (assetMode === 'infographic' && !selectedInfographic))) {
+      setError(assetMode === 'upload' ? 'Elegi una imagen o video para publicar.' : 'Elegi una infografia publicada.');
       return;
     }
 
-    if (!form.scheduledAt) {
+    const inactiveInfographicDraft = saveAsDraft && !editingId && assetMode === 'infographic';
+    if (!inactiveInfographicDraft && !form.scheduledAt) {
       setError('Elegi la fecha y hora de publicacion.');
       return;
     }
@@ -321,8 +360,13 @@ export function AdminPublicacionesSection() {
       setError('Elegi al menos una red social.');
       return;
     }
+    if (((!editingId && assetMode === 'infographic') || editingSource === 'visual_infographic')
+      && form.platforms.some((platform) => !['facebook', 'instagram'].includes(platform))) {
+      setError('Las infografias admiten Facebook e Instagram. YouTube requiere video y TikTok no esta implementado.');
+      return;
+    }
 
-    const scheduledAtIso = new Date(form.scheduledAt).toISOString();
+    const scheduledAtIso = inactiveInfographicDraft ? '' : new Date(form.scheduledAt).toISOString();
 
     setSaving(true);
     try {
@@ -334,6 +378,13 @@ export function AdminPublicacionesSection() {
           platforms: form.platforms,
         });
         setMsg('Publicacion actualizada correctamente.');
+      } else if (assetMode === 'infographic' && selectedInfographic) {
+        await scheduleInfographicSocial({
+          id: selectedInfographic.id, version: selectedInfographic.version, format: infographicFormat,
+          caption: form.caption.trim() || null, platforms: form.platforms,
+          ...(inactiveInfographicDraft ? { saveAsDraft: true } : { scheduledAt: scheduledAtIso }),
+        });
+        setMsg(saveAsDraft ? 'Borrador de infografia guardado sin activar ni programar.' : 'Infografia programada correctamente.');
       } else {
         const { mediaUrl, mediaType } = await uploadAdminSocialMedia({ file: file as File });
         await createAdminSocialPost({
@@ -453,16 +504,53 @@ export function AdminPublicacionesSection() {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {!editingId && (
-              <label className="sm:col-span-2 text-xs font-semibold text-slate-500">
-                Imagen o video
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm"
-                  onChange={handleFileChange}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700"
-                />
-              </label>
+              <div className="sm:col-span-2 space-y-2">
+                {assetMode === 'upload' ? (
+                  <>
+                    <label className="block text-xs font-semibold text-slate-500">
+                      Imagen o video
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm"
+                        onChange={handleFileChange}
+                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700"
+                      />
+                    </label>
+                    <button type="button" onClick={chooseInfographic} disabled={loadingInfographics}
+                      className="text-sm font-semibold text-emerald-700 disabled:opacity-60">
+                      {loadingInfographics ? 'Cargando infografias...' : 'Usar infografia publicada'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <label className="block text-xs font-semibold text-slate-500">
+                      Infografia publicada
+                      <select value={infographicKey} onChange={(e) => setInfographicKey(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700">
+                        <option value="">Elegi una infografia...</option>
+                        {infographics.map((item) => (
+                          <option key={`${item.id}@${item.version}`} value={`${item.id}@${item.version}`}>
+                            {item.name} · {item.blogTitle} · {item.version}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {infographics.length === 0 && <p className="text-xs text-slate-500">No hay infografias publicadas disponibles.</p>}
+                    <label className="block text-xs font-semibold text-slate-500">
+                      Formato
+                      <select value={infographicFormat} onChange={(e) => setInfographicFormat(e.target.value === 'vertical' ? 'vertical' : 'horizontal')}
+                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700">
+                        <option value="horizontal">Horizontal</option>
+                        <option value="vertical">Vertical</option>
+                      </select>
+                    </label>
+                    <p className="text-xs text-slate-500">Horizontal: Facebook e Instagram feed. Vertical: Facebook e Instagram Stories. Instagram recibe JPEG; Stories no admite el texto como caption ni stickers de enlace por esta API.</p>
+                    <button type="button" onClick={() => { setAssetMode('upload'); setInfographicKey(''); setPreviewUrl(null); }}
+                      className="text-sm font-semibold text-emerald-700">Subir imagen o video</button>
+                  </>
+                )}
+              </div>
             )}
 
             {previewUrl && (
@@ -582,6 +670,12 @@ export function AdminPublicacionesSection() {
             {saving && <Loader2 size={14} className="animate-spin" />}
             {editingId ? 'Guardar cambios' : 'Programar publicacion'}
           </button>
+          {!editingId && assetMode === 'infographic' && (
+            <button type="button" disabled={saving} onClick={(event) => { void handleSubmit(event, true); }}
+              className="rounded-full border border-emerald-500 px-5 py-2 text-sm font-bold text-emerald-700">
+              Guardar borrador inactivo
+            </button>
+          )}
         </form>
       )}
 

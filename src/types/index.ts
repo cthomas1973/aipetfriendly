@@ -399,6 +399,7 @@ export interface BlogEditorialMetadata {
   infographic_url?: string;
   infographic_alt?: string;
   infographic_caption?: string;
+  visual_infographic?: { id: string; version: string; editorial_review?: string; width?: number; height?: number };
   category?: string;
   tags?: string[];
   generated_at?: string;
@@ -770,6 +771,30 @@ export type SocialPostPlatform = 'facebook' | 'instagram' | 'youtube' | 'tiktok'
 export type SocialPostMediaType = 'image' | 'video';
 export type SocialPostStatus = 'draft' | 'scheduled' | 'processing' | 'done' | 'cancelled';
 export type SocialPostTargetStatus = 'pending' | 'processing' | 'published' | 'failed' | 'skipped';
+
+export interface PublishedInfographic {
+  id: string;
+  version: string;
+  name: string;
+  blogPostId: string;
+  blogTitle: string;
+}
+
+export interface InfographicSocialRequest {
+  id: string;
+  version: string;
+  format: 'horizontal' | 'vertical';
+  caption: string | null;
+  scheduledAt?: string;
+  platforms: SocialPostPlatform[];
+  saveAsDraft?: boolean;
+}
+
+export interface BlogInfographicCandidate {
+  id: string;
+  version: string;
+  name: string;
+}
 
 export interface SocialPostTarget {
   platform: SocialPostPlatform;

@@ -113,8 +113,8 @@ describe('fuentes verificadas', () => {
 });
 
 describe('imagenes completas e idempotentes', () => {
-  it('renderiza PNG vertical 4:5 de 1080x1350', async () => {
-    const article = { ...articleFixture(), quality: { ready: true }, visual_plan: {
+  it('renderiza PNG editorial vertical de 1080x2280', async () => {
+    const article = { ...articleFixture(), sources: [source], quality: { ready: true }, visual_plan: {
       kind: 'process', title: 'Organizá el cuidado de tu gato', closing: 'Una organizacion clara ayuda a compartir las tareas cotidianas.',
       sections: [
         { heading: 'Prepará', layout: 'timeline', items: [{ icon: 'record', label: 'Instrucciones', anchor: 'Deja instrucciones escritas para quien cuide a tu gato.' }] },
@@ -123,7 +123,7 @@ describe('imagenes completas e idempotentes', () => {
       ],
     } };
     const buffer = await renderInfographic(article);
-    expect(await sharp(buffer).metadata()).toMatchObject({ format: 'png', width: 1080, height: 1350 });
+    expect(await sharp(buffer).metadata()).toMatchObject({ format: 'png', width: 1080, height: 2280 });
   });
   it('rechaza imagen de articulo retenido', async () => {
     await expect(renderInfographic({ ...articleFixture(), quality: { ready: false } })).rejects.toThrow();

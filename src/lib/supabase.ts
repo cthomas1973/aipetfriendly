@@ -6,6 +6,7 @@ import { Capacitor } from '@capacitor/core';
 import { isShopResearchRecord, publicShopResearch } from '../../supabase/functions/_shared/shopResearchRecord.mjs';
 import type {
   AdminAiAuditEntry,
+  InfographicSocialRequest,
   AdminAiDashboardMetrics,
   AiUsageSettings,
   AdminUserRow,
@@ -56,6 +57,8 @@ import type {
   SocialPost,
   SocialPostMediaType,
   SocialPostPlatform,
+  PublishedInfographic,
+  BlogInfographicCandidate,
   UserAccessLevel,
   VeterinaryClaimLanding,
   VeterinaryClaimPreview,
@@ -2811,6 +2814,67 @@ export async function deleteAdminDiscountCode(id: string): Promise<void> {
 }
 
 // ── Publicaciones en redes sociales (Admin > Publicaciones) ────────────────
+
+async function infographicAdminRequest(action: string, input: object): Promise<Record<string, unknown>> {
+  const token = await getAuthTokenOrThrow();
+  const response = await fetch('/api/admin/infographic-catalog', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ action, input }),
+  });
+  const body: unknown = await response.json();
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Respuesta del catalogo invalida.');
+  const result = body as Record<string, unknown>;
+  if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'No se pudo consultar el catalogo.');
+  return result;
+}
+
+export async function fetchBlogInfographics(blogPostId: string): Promise<BlogInfographicCandidate[]> {
+  const result = await infographicAdminRequest('list-blog', { blogPostId });
+  if (!Array.isArray(result.infographics)) throw new Error('Listado de infografías inválido.');
+  return result.infographics.map((row: unknown) => {
+    if (!row || typeof row !== 'object') throw new Error('Infografía inválida.');
+    const item = row as Record<string, unknown>;
+    if (typeof item.infographic_id !== 'string' || typeof item.version !== 'string' || typeof item.name !== 'string') {
+      throw new Error('Infografía incompleta.');
+    }
+    return { id: item.infographic_id, version: item.version, name: item.name };
+  });
+}
+
+export async function previewBlogInfographic(input: { blogPostId: string; id: string; version: string }): Promise<string> {
+  const result = await infographicAdminRequest('preview-blog', input);
+  if (typeof result.image !== 'string' || !result.image) throw new Error('Vista previa inválida.');
+  return `data:image/png;base64,${result.image}`;
+}
+
+export async function attachBlogInfographic(input: { blogPostId: string; id: string; version: string }): Promise<void> {
+  await infographicAdminRequest('attach-blog', { ...input, confirmEditorialReview: true });
+}
+
+export async function publishBlogInfographic(input: { blogPostId: string; id: string; version: string }): Promise<void> {
+  await infographicAdminRequest('publish-blog', input);
+}
+
+export async function fetchPublishedInfographics(): Promise<PublishedInfographic[]> {
+  const result = await infographicAdminRequest('list-published', {});
+  if (!Array.isArray(result.infographics)) throw new Error('Listado de infografias invalido.');
+  return result.infographics.map((row: unknown) => {
+    if (!row || typeof row !== 'object') throw new Error('Infografia invalida.');
+    const item = row as Record<string, unknown>;
+    if (typeof item.infographic_id !== 'string' || typeof item.version !== 'string'
+      || typeof item.name !== 'string' || typeof item.blog_post_id !== 'string' || typeof item.blog_title !== 'string') {
+      throw new Error('Infografia incompleta.');
+    }
+    return { id: item.infographic_id, version: item.version, name: item.name, blogPostId: item.blog_post_id, blogTitle: item.blog_title };
+  });
+}
+
+export async function scheduleInfographicSocial(input: InfographicSocialRequest): Promise<string> {
+  const result = await infographicAdminRequest('schedule-social', input);
+  if (typeof result.postId !== 'string' || !result.postId) throw new Error('Respuesta de publicacion invalida.');
+  return result.postId;
+}
 
 export async function fetchAdminSocialPosts(): Promise<SocialPost[]> {
   const { data, error } = await supabase.rpc('admin_list_social_posts');

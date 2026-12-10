@@ -9,9 +9,15 @@ vi.mock('./AdBanner', () => ({ AdBanner: () => null }));
 vi.mock('./RelatedLinksBlock', () => ({ RelatedLinksBlock: () => <nav aria-label="Artículos relacionados" /> }));
 vi.mock('./PublicLegalPages', () => ({ PublicFooter: () => null }));
 import { BlogSection } from './BlogSection';
+import { BlogEditorialAssets } from './BlogEditorialAssets';
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 describe('infografía final del artículo', () => {
+  it('reserva las proporciones nuevas sin cambiar imagenes historicas', () => {
+    render(<BlogEditorialAssets metadata={{ infographic_url: 'https://example.test/new.png',
+      infographic_validation: { valid: true, renderer: 'visual-editorial-v3.1-mobile-scenes' } }} />);
+    expect(screen.getByAltText('Resumen visual del artículo').getAttribute('height')).toBe('2280');
+  });
   it('muestra la segunda imagen después de la conclusión y antes de relacionados', async () => {
     fetchPost.mockResolvedValue({ id: 'post', slug: 'articulo', title: 'Artículo de prueba', content: '## Organización\n\n### Instrucciones\n\n- Revisá los contactos.\n- Acordá un respaldo.\n\n## Para cerrar\n\nOrganizá las instrucciones para tu cuidador.',
       createdAt: '2026-10-27T12:00:00Z', estimatedReadingTime: 3, status: 'published', imageUrl: 'https://example.test/cover.png',

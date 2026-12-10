@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, Pencil, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
-import { deleteAdminBlogPost, fetchAdminBlogCandidatePool, fetchAdminBlogGenerationRuns, fetchAdminBlogPosts, fetchAllBeneficiosProductos, updateAdminBlogPost } from '../lib/supabase';
+import { attachBlogInfographic, deleteAdminBlogPost, fetchAdminBlogCandidatePool, fetchAdminBlogGenerationRuns, fetchAdminBlogPosts, fetchAllBeneficiosProductos, fetchBlogInfographics, previewBlogInfographic, publishBlogInfographic, updateAdminBlogPost } from '../lib/supabase';
 import { BlogEditorialAssets } from './BlogEditorialAssets';
 import { BlogCandidatePoolSummary, BlogRunTrace } from './BlogGenerationTrace';
 import { getGuidesSortedByDate } from '../data/petGuides';
-import type { BeneficioProducto, BlogCandidatePoolRow, BlogGenerationRun, BlogPost } from '../types';
+import type { BeneficioProducto, BlogCandidatePoolRow, BlogGenerationRun, BlogInfographicCandidate, BlogPost } from '../types';
 import { META_DESCRIPTION_MAX_LENGTH, META_DESCRIPTION_MIN_LENGTH } from '../../shared/seoMeta.mjs';
 
 function formatDate(iso: string) {
@@ -27,6 +27,11 @@ export function AdminBlogSection() {
   const [editRelatedProductId, setEditRelatedProductId] = useState('');
   const [editMetaDescription, setEditMetaDescription] = useState('');
   const [products, setProducts] = useState<BeneficioProducto[]>([]);
+  const [infographicPostId, setInfographicPostId] = useState<string | null>(null);
+  const [infographicCandidates, setInfographicCandidates] = useState<BlogInfographicCandidate[]>([]);
+  const [infographicKey, setInfographicKey] = useState('');
+  const [infographicPreview, setInfographicPreview] = useState<string | null>(null);
+  const [infographicReviewed, setInfographicReviewed] = useState(false);
   const guides = getGuidesSortedByDate(true);
 
   useEffect(() => {
@@ -84,6 +89,13 @@ export function AdminBlogSection() {
       setSaving(true);
       setError(null);
       setMsg(null);
+      if (nextStatus === 'published' && !useEditedText && row.editorialMetadata?.visual_infographic) {
+        await publishBlogInfographic({ blogPostId: row.id, ...row.editorialMetadata.visual_infographic });
+        await load();
+        setMsg('Post publicado correctamente.');
+        closeEdit();
+        return;
+      }
       const updated = await updateAdminBlogPost({
         id: row.id,
         title: useEditedText ? editTitle : row.title,
@@ -103,6 +115,46 @@ export function AdminBlogSection() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const openInfographics = async (row: BlogPost) => {
+    try {
+      setSaving(true); setError(null); setMsg(null);
+      const candidates = await fetchBlogInfographics(row.id);
+      setInfographicCandidates(candidates);
+      setInfographicPostId(row.id);
+      setInfographicKey('');
+      setInfographicPreview(null);
+      setInfographicReviewed(false);
+    } catch (ex) {
+      setError(ex instanceof Error ? ex.message : 'No se pudieron cargar las infografías.');
+    } finally { setSaving(false); }
+  };
+
+  const selectInfographic = async (row: BlogPost, key: string) => {
+    setInfographicKey(key); setInfographicPreview(null); setInfographicReviewed(false);
+    const selected = infographicCandidates.find((item) => `${item.id}@${item.version}` === key);
+    if (!selected) return;
+    try {
+      setSaving(true); setError(null);
+      setInfographicPreview(await previewBlogInfographic({ blogPostId: row.id, id: selected.id, version: selected.version }));
+    } catch (ex) {
+      setError(ex instanceof Error ? ex.message : 'No se pudo verificar la vista previa.');
+    } finally { setSaving(false); }
+  };
+
+  const attachInfographic = async (row: BlogPost) => {
+    const selected = infographicCandidates.find((item) => `${item.id}@${item.version}` === infographicKey);
+    if (!selected || !infographicPreview || !infographicReviewed) return;
+    try {
+      setSaving(true); setError(null);
+      await attachBlogInfographic({ blogPostId: row.id, id: selected.id, version: selected.version });
+      setInfographicPostId(null);
+      await load();
+      setMsg('Infografía asociada al borrador. Revisá el artículo antes de publicarlo.');
+    } catch (ex) {
+      setError(ex instanceof Error ? ex.message : 'No se pudo asociar la infografía.');
+    } finally { setSaving(false); }
   };
 
   const handleDelete = async (row: BlogPost) => {
@@ -306,6 +358,12 @@ export function AdminBlogSection() {
                 <Undo2 size={14} /> Volver a borrador
               </button>
             )}
+            {row.status === 'draft' && row.editorialMetadata?.editorial_version === 'editorial-v2' && (
+              <button type="button" disabled={saving} onClick={() => void openInfographics(row)}
+                className="rounded-full border border-emerald-200 px-4 py-2 text-xs font-semibold text-emerald-700 disabled:opacity-70">
+                Elegir infografía aprobada
+              </button>
+            )}
             {row.status === 'draft' && (
               <button
                 type="button"
@@ -315,6 +373,30 @@ export function AdminBlogSection() {
                 <Trash2 size={14} /> Descartar
               </button>
             )}
+          </div>
+        )}
+        {!isEditing && infographicPostId === row.id && (
+          <div className="mt-3 space-y-3 rounded-xl border border-emerald-200 p-3">
+            <label className="block text-sm font-semibold text-slate-700">
+              Infografía para este artículo
+              <select value={infographicKey} disabled={saving} onChange={(event) => void selectInfographic(row, event.target.value)}
+                className="mt-1 block w-full rounded-xl border border-slate-200 p-2 text-sm">
+                <option value="">Elegí una composición</option>
+                {infographicCandidates.map((item) => <option key={`${item.id}@${item.version}`} value={`${item.id}@${item.version}`}>{item.name} · {item.version}</option>)}
+              </select>
+            </label>
+            {infographicCandidates.length === 0 && <p className="text-sm text-slate-600">No hay composiciones aprobadas para esta revisión.</p>}
+            {infographicPreview && <>
+              <img src={infographicPreview} alt="Vista previa de la infografía horizontal" className="h-auto w-full rounded-lg" />
+              <label className="flex items-start gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={infographicReviewed} onChange={(event) => setInfographicReviewed(event.target.checked)} />
+                Revisé la imagen completa y confirmé que su contenido corresponde al artículo y sus fuentes.
+              </label>
+              <button type="button" disabled={saving || !infographicReviewed} onClick={() => void attachInfographic(row)}
+                className="rounded-full bg-emerald-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-70">Asociar al borrador</button>
+            </>}
+            <button type="button" onClick={() => setInfographicPostId(null)}
+              className="ml-2 text-sm text-slate-600">Cerrar</button>
           </div>
         )}
         {reviewWarnings && (
@@ -346,7 +428,11 @@ export function AdminBlogSection() {
             {row.editorialMetadata.quality?.failed?.length ? <p className="mb-3 text-sm text-red-700">Motivos: {row.editorialMetadata.quality.failed.join(', ')}</p> : null}
             {row.imageUrl && <img src={row.imageUrl} alt={row.editorialMetadata.cover_alt || row.title} className="mx-auto mb-4 max-h-80 max-w-full object-contain" />}
             <div className="mb-4 whitespace-pre-line text-sm text-slate-700">{row.content}</div>
-            <BlogEditorialAssets metadata={row.editorialMetadata} />
+            {row.status === 'draft' && row.editorialMetadata.visual_infographic && (
+              <p className="mb-3 text-sm text-slate-600">Para revisar la imagen privada, elegí nuevamente la composición en el borrador.</p>
+            )}
+            <BlogEditorialAssets metadata={row.status === 'draft' && row.editorialMetadata.visual_infographic
+              ? { ...row.editorialMetadata, infographic_url: undefined } : row.editorialMetadata} />
           </details>
         )}
       </div>

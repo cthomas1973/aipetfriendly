@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "characters": [
+    {
+      "id": "aipf.character.canelo", "name": "Canelo", "species": "dog",
+      "version": "1.0.0", "status": "pending", "styleId": "aipf-soft-editorial-v1",
+      "masterResourceId": "aipf.dog.canelo.seated",
+      "identity": {
+        "silhouette": "Perro mestizo adulto mediano, pecho definido, orejas caidas y cola de curva amplia.",
+        "proportions": "Cabeza de aproximadamente 110 unidades; altura sentado 240 y parado 260. Patas con articulaciones y apoyo diferenciado.",
+        "features": ["Orejas castanas oscuras", "Franja marfil central en la frente", "Pecho y hocico marfil", "Punta de cola marfil", "Ojos avellana", "Nariz verde carbon", "Collar verde con medalla ocre"],
+        "palette": ["#DFA85E", "#BC793F", "#81533A", "#553C30", "#FFF6DF", "#E9D7B5", "#654631", "#26745D", "#EDBC59"],
+        "contour": { "color": "#654631", "width": 2.8 },
+        "lighting": "upper-left",
+        "accessories": ["green-collar", "ochre-round-tag"]
+      },
+      "variants": ["aipf.dog.canelo.seated", "aipf.dog.canelo.standing", "aipf.dog.canelo.resting"],
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" }
+    },
+    {
+      "id": "aipf.character.vera", "name": "Vera", "species": "human",
+      "version": "1.0.0", "status": "pending", "styleId": "aipf-soft-editorial-v1",
+      "masterResourceId": "aipf.person.vera.kneeling",
+      "identity": {
+        "silhouette": "Persona adulta arrodillada, torso inclinado con gesto de invitacion y mano cercana al pecho.",
+        "proportions": "Cabeza de aproximadamente 85 unidades; altura arrodillada 310. Hombros, codos y rodillas definidos.",
+        "features": ["Cabello castano recogido", "Hebilla ocre", "Remera verde salvia", "Pantalon verde profundo", "Zapatillas marfil"],
+        "palette": ["#4B3E32", "#E4B38C", "#C58D6B", "#8DB49A", "#4F856D", "#365951", "#F4E9D0", "#EDBC59"],
+        "contour": { "color": "#3C5146", "width": 2.5 },
+        "lighting": "upper-left",
+        "accessories": ["ochre-hairclip"]
+      },
+      "variants": ["aipf.person.vera.kneeling"],
+      "source": { "origin": "original-svg", "creator": "Copilot para AiPetFriendly", "license": "LicenseRef-AiPetFriendly-Internal", "licenseFile": "LICENSE.txt" }
+    }
+  ]
+}

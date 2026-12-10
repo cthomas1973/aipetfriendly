@@ -2,14 +2,21 @@ import type { BlogEditorialMetadata } from '../types';
 
 export function BlogEditorialAssets({ metadata }: { metadata?: BlogEditorialMetadata }) {
   if (!metadata) return null;
+  const infographicHeight = metadata.infographic_validation?.renderer?.startsWith('visual-editorial-v3.') ? 2280 : 1350;
+  const optimizedInfographic = metadata.visual_infographic
+    && metadata.infographic_url?.startsWith('https://www.aipetfriendly.ar/api/infographic?')
+    ? `${metadata.infographic_url}&delivery=blog` : null;
   const sources = metadata.sources?.filter((source) => source.url.startsWith('https://')) || [];
   return (
     <div className="space-y-5">
       {metadata.infographic_url?.startsWith('https://') && (
         <figure className="mx-auto max-w-xl">
           <a href={metadata.infographic_url} target="_blank" rel="noopener noreferrer" aria-label="Abrir infografía completa">
-            <img src={metadata.infographic_url} alt={metadata.infographic_alt || 'Resumen visual del artículo'}
-              loading="lazy" width={1080} height={1350} className="h-auto w-full rounded-lg" />
+            <picture>
+              {optimizedInfographic && <source type="image/webp" srcSet={optimizedInfographic} />}
+              <img src={metadata.infographic_url} alt={metadata.infographic_alt || 'Resumen visual del artículo'}
+                loading="lazy" width={metadata.visual_infographic?.width || 1080} height={metadata.visual_infographic?.height || infographicHeight} className="h-auto w-full rounded-lg" />
+            </picture>
           </a>
           <figcaption className="mt-2 text-sm text-slate-600">{metadata.infographic_caption}</figcaption>
         </figure>

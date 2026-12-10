@@ -6,7 +6,8 @@ import { INFOGRAPHIC_VERSION, OFFICIAL_LOGO_SHA256, infographicContentHash, load
 import { approveRevisionSemantically } from '../api/cron/_blog-vet-review.js';
 import { HOLIDAY_BRIEF, HOLIDAY_CONTENT, HOLIDAY_VISUAL_PLAN } from './editorial/cat-holiday-revision.mjs';
 
-const article = () => ({ title: 'Cómo preparar el cuidado de tu gato durante las vacaciones', content: HOLIDAY_CONTENT, editorial_brief: HOLIDAY_BRIEF, visual_plan: structuredClone(HOLIDAY_VISUAL_PLAN), quality: { ready: true } });
+const article = () => ({ title: 'Cómo preparar el cuidado de tu gato durante las vacaciones', content: HOLIDAY_CONTENT, editorial_brief: HOLIDAY_BRIEF, visual_plan: structuredClone(HOLIDAY_VISUAL_PLAN), quality: { ready: true },
+  sources: [{ id: 'cats-protection', url: 'https://www.cats.org.uk/help-and-advice/caring-for-your-cat/home-and-environment/going-on-holiday', organization: 'Cats Protection' }] });
 describe('cobertura y rigor editorial v2', () => {
   it('cubre los ocho apartados sin duplicar parrafos ni mezclar el tratamiento', () => {
     const result = analyzeEditorialDepth(article());
@@ -96,9 +97,9 @@ describe('infografia visual oficial', () => {
     const logo = await loadOfficialLogo();
     expect(crypto.createHash('sha256').update(logo).digest('hex')).toBe(OFFICIAL_LOGO_SHA256);
     const image = await renderVisualInfographic(article());
-    expect(await sharp(image).metadata()).toMatchObject({ width: 1080, height: 1350, format: 'png' });
-    const expected = await sharp(logo).resize({ width: 190, height: 174, fit: 'inside', withoutEnlargement: true }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    const actual = await sharp(image).extract({ left: 52, top: 1152, width: expected.info.width, height: expected.info.height }).ensureAlpha().raw().toBuffer();
+    expect(await sharp(image).metadata()).toMatchObject({ width: 1080, height: 2280, format: 'png' });
+    const expected = await sharp(logo).resize({ width: 132, height: 125, fit: 'inside', withoutEnlargement: true }).flatten({ background: '#E8ECDD' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const actual = await sharp(image).extract({ left: 48, top: 2133, width: expected.info.width, height: expected.info.height }).removeAlpha().raw().toBuffer();
     expect(actual.equals(expected.data)).toBe(true);
   });
   it('no sustituye el logo por un recurso inventado', async () => {

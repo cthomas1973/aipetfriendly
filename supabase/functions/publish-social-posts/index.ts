@@ -24,6 +24,7 @@
 // Opcional: META_GRAPH_API_VERSION (default "v21.0").
 
 import { createClient } from '@supabase/supabase-js';
+import { infographicInstagramBody, infographicInstagramDelivery, verifyScheduledInfographic } from '../_shared/visualInfographicSocial.mjs';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')?.trim() ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim() ?? '';
@@ -56,6 +57,7 @@ interface SocialPostRow {
   media_url: string;
   media_type: MediaType;
   caption: string | null;
+  source: string | null;
 }
 
 interface SocialPostTargetRow {
@@ -93,13 +95,15 @@ async function publishToFacebookPage(args: { mediaUrl: string; mediaType: MediaT
 
 // El flujo de publicacion en Instagram requiere 2 pasos: crear un
 // "contenedor" de media y despues publicarlo por separado.
-async function publishToInstagram(args: { mediaUrl: string; mediaType: MediaType; caption: string }): Promise<string> {
+async function publishToInstagram(args: { mediaUrl: string; mediaType: MediaType; caption: string; infographicStory?: boolean }): Promise<string> {
   if (!META_IG_BUSINESS_ACCOUNT_ID || !META_PAGE_ACCESS_TOKEN) {
     throw new Error('Instagram no esta configurado (falta META_IG_BUSINESS_ACCOUNT_ID / META_PAGE_ACCESS_TOKEN).');
   }
 
   const isVideo = args.mediaType === 'video';
-  const createBody = new URLSearchParams({
+  const createBody = args.infographicStory !== undefined ? infographicInstagramBody({
+    mediaUrl: args.mediaUrl, story: args.infographicStory, caption: args.caption, accessToken: META_PAGE_ACCESS_TOKEN,
+  }) : new URLSearchParams({
     caption: args.caption,
     access_token: META_PAGE_ACCESS_TOKEN,
   });
@@ -268,12 +272,17 @@ async function publishToYouTube(args: { mediaUrl: string; mediaType: MediaType; 
   return String(uploadData.id);
 }
 
-async function publishTarget(post: SocialPostRow, target: SocialPostTargetRow): Promise<string> {
+async function publishTarget(post: SocialPostRow, target: SocialPostTargetRow, infographicFile: { width: number; height: number } | null): Promise<string> {
   const caption = post.caption || '';
   if (target.platform === 'facebook') {
     return publishToFacebookPage({ mediaUrl: post.media_url, mediaType: post.media_type, caption });
   }
   if (target.platform === 'instagram') {
+    const infographic = infographicInstagramDelivery(post, infographicFile);
+    if (infographic) return publishToInstagram({
+      mediaUrl: infographic.mediaUrl, mediaType: 'image', caption: buildInstagramCaption(caption),
+      infographicStory: infographic.story,
+    });
     return publishToInstagram({ mediaUrl: post.media_url, mediaType: post.media_type, caption: buildInstagramCaption(caption) });
   }
   if (target.platform === 'youtube') {
@@ -298,7 +307,7 @@ Deno.serve(async (req) => {
 
     const { data: duePosts, error: duePostsError } = await supabase
       .from('social_posts')
-      .select('id, media_url, media_type, caption')
+      .select('id, media_url, media_type, caption, source')
       .eq('status', 'scheduled')
       .lte('scheduled_at', nowIso())
       .order('scheduled_at', { ascending: true })
@@ -312,18 +321,25 @@ Deno.serve(async (req) => {
     for (const post of (duePosts ?? []) as SocialPostRow[]) {
       // Reserva atomica: si otra corrida ya lo tomo, el status ya no es
       // 'scheduled' y este update no afecta ninguna fila.
-      const { data: claimed } = await supabase
+      const { data: claimed, error: claimError } = await supabase
         .from('social_posts')
         .update({ status: 'processing', updated_at: nowIso() })
         .eq('id', post.id)
         .eq('status', 'scheduled')
-        .select('id')
+        .select('id, media_url, media_type, caption, source')
         .maybeSingle();
+      if (claimError) {
+        console.error(`No se pudo reservar el post ${post.id}:`, claimError.message);
+        results.push({ postId: post.id, status: 'error', error: claimError.message });
+        continue;
+      }
       if (!claimed) {
         continue;
       }
 
       try {
+        const currentPost = claimed as SocialPostRow;
+        const infographicFile = await verifyScheduledInfographic(supabase, currentPost);
         const { data: targets, error: targetsError } = await supabase
           .from('social_post_targets')
           .select('id, post_id, platform')
@@ -340,7 +356,7 @@ Deno.serve(async (req) => {
             .eq('id', target.id);
 
           try {
-            const externalPostId = await publishTarget(post, target);
+            const externalPostId = await publishTarget(currentPost, target, infographicFile);
             await supabase
               .from('social_post_targets')
               .update({
