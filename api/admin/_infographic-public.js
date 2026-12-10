@@ -1,7 +1,9 @@
-import { getSupabaseAdminClient, sendJson } from './cron/generate-blog-post.js';
-import { readPublishedInfographic } from './admin/_infographic-service.js';
-import { createPublicationDerivative } from '../visual-engine/publication-derivatives.mjs';
+import { getSupabaseAdminClient, sendJson } from '../cron/generate-blog-post.js';
+import { readPublishedInfographic } from './_infographic-service.js';
+import { createPublicationDerivative } from '../../visual-engine/publication-derivatives.mjs';
 
+// Entrega pública de infografías publicadas. Se sirve desde infographic-catalog.js (GET)
+// para no superar las 12 funciones del plan Hobby; vercel.json reescribe /api/infographic.
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');

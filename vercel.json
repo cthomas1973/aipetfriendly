@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/infographic",
+      "destination": "/api/admin/infographic-catalog"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

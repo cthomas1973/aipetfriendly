@@ -9,7 +9,7 @@ vi.mock('../api/cron/generate-blog-post.js', () => ({
   sendJson: (res, status, body) => res.status(status).json(body),
 }));
 vi.mock('../api/admin/_infographic-service.js', () => ({ readPublishedInfographic: mocks.read }));
-import handler from '../api/infographic.js';
+import handler from '../api/admin/_infographic-public.js';
 
 function response() {
   return {

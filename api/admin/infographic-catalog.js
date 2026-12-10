@@ -1,10 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { getEnvOrThrow, getSupabaseAdminClient, sendJson } from '../cron/generate-blog-post.js';
+import publicInfographicHandler from './_infographic-public.js';
 import { bindInfographicResourceOriginal, listPublishedInfographics, registerRemoteInfographic,
   reviewRemoteInfographic, scheduleInfographicSocialPost, listBlogInfographics, previewBlogInfographic,
   attachBlogInfographic, publishBlogInfographic, uploadInfographicOriginal, getBlogInfographicContext } from './_infographic-service.js';
 
 export default async function handler(req, res) {
+  if (req.method === 'GET') return publicInfographicHandler(req, res);
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'Metodo no permitido' });
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return sendJson(res, 401, { error: 'Falta autenticacion' });

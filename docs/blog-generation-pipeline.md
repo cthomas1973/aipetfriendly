@@ -145,7 +145,7 @@ Archivos preparados en local, incluida la integración anterior conservada:
 - Integración pendiente de activar:
   [servicio administrativo](../api/admin/_infographic-service.js),
   [endpoint administrativo](../api/admin/infographic-catalog.js),
-  [endpoint público](../api/infographic.js),
+  [endpoint público](../api/admin/_infographic-public.js), servido por el endpoint administrativo (GET) con una reescritura en `vercel.json` por el límite de 12 funciones del plan Hobby,
   [Admin Blog](../src/components/AdminBlogSection.tsx),
   [Admin Publicaciones](../src/components/AdminPublicacionesSection.tsx),
   [cliente Supabase](../src/lib/supabase.ts) y [tipos](../src/types/index.ts).
