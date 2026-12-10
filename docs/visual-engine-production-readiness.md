@@ -8,9 +8,52 @@ publicaciones, activación de horarios, commit, push ni deploy. Ver el informe d
 
 ## Informe de cierre (10 de diciembre de 2026)
 
-**Estado: preparado; migraciones 077/078 aplicadas en producción; NO publicado.** El informe
-vigente es este; las secciones siguientes conservan el detalle histórico (algunas describen
-el estado del 9 de diciembre, anterior a las licencias y migraciones).
+**Estado (10/12, tarde): desplegado y asociado; los cinco artículos siguen en `draft` y NO hay
+nada publicado.** El informe vigente es este; las secciones siguientes conservan el detalle
+histórico (algunas describen el estado del 9 de diciembre).
+
+### Despliegue, importación y asociación (10/12)
+
+- **Edge `publish-social-posts`:** desplegada (versión 22). **Vercel:** commit `b63ab73` falló
+  (`exceeded_serverless_functions_per_deployment`: plan Hobby, máximo 12 funciones y había 13);
+  el sitio siguió en el despliegue anterior. Commit `51c203f`: la entrega pública pasó a
+  `api/admin/_infographic-public.js` (GET de `infographic-catalog.js`) con una reescritura
+  `/api/infographic` en `vercel.json`; la URL pública no cambia. Despliegue `success`.
+  Comprobado en producción: POST sin token 401, token falso 401, GET inválido 400, GET de
+  infografía no publicada 404.
+- **Importación (vía las funciones del servicio, con el único administrador como actor):** 19
+  recursos (11 de las composiciones + 8 dependencias) con originales vinculados por SHA-256,
+  relaciones, aprobación visual y licencia; 5 composiciones con los PNG de importación (los
+  originales verticales superan 3.225.000 bytes); aprobación remota respaldada por la decisión
+  visual humana local (evento y criterios de dirección de arte conservados en la evidencia).
+- **Corrección de hash:** el `contentHash` de origen local se calculó con otro orden de claves del
+  `visual_plan` que el jsonb remoto, y `infographicContentHash` depende de ese orden. Se verificó
+  igualdad profunda de título, texto, fuentes y plan y se actualizó solo ese campo en las 5
+  composiciones (el valor local queda en `origin.localContentHash`). Los manifiestos locales no
+  se modificaron.
+- **Asociación:** las 5 composiciones están asociadas (`is_current`, `published_at` nulo) a sus
+  borradores, con `visual_infographic.editorial_review = 'confirmed'` por instrucción expresa del
+  administrador; el texto, `vet_review` y el estado `draft` no cambiaron. Publicar requiere
+  `publish-blog` con revisión vigente.
+- **Pruebas de modo seguro (rollback):** publicar directamente un borrador asociado se rechaza;
+  no se puede programar una infografía no publicada; la entrega pública no sirve nada; 19 recursos
+  y 5 composiciones elegibles; 0 usos sociales; RLS sin privilegios directos; originales
+  inmutables.
+- **Meta:** existen `META_PAGE_ID`, `META_PAGE_ACCESS_TOKEN`, `META_IG_BUSINESS_ACCOUNT_ID` y
+  `PUBLISH_SOCIAL_POSTS_API_KEY` (tokens actualizados el 15/09). Último envío exitoso: 17/10
+  (20 en Facebook y 20 en Instagram); único fallo: 14/09 por token inválido. La vigencia actual
+  y los permisos (`pages_manage_posts`, `pages_read_engagement`, `instagram_basic`,
+  `instagram_content_publish`) no se pueden comprobar sin el valor del token: verificar en Meta.
+- **528 corridas retenidas (sin borrar ni reejecutar):** 410 «No se pudo verificar la fuente»
+  (29/10–19/11), 27 sin error, 19 «el modelo `gpt-image-1.5` no existe» (2–9/12; la
+  configuración de imagen de Vercel apunta a un modelo retirado), el resto sin candidato apto o
+  controles editoriales/veterinarios. Última completa: 30/11; desde el 2/12 solo hay retenidas.
+- **Publicación cada 36 h:** la generación (cron `* * * * *` + `next_eligible_at = +36 h`) solo
+  crea borradores; ningún código publica entradas del blog. Publicar es una acción humana en
+  Admin, con los triggers existentes más la guarda de infografías (aprobación completa, recursos
+  elegibles y comprobación de bytes por el servidor).
+
+### Estado previo (migraciones)
 
 - **Aprobaciones visuales:** las 11 escenas con original y las 10 composiciones están
   aprobadas visualmente. La aprobación *completa* de cada composición (checklist de dirección
@@ -53,8 +96,8 @@ el estado del 9 de diciembre, anterior a las licencias y migraciones).
   corrida activa. No se cambió código ni cron.
 - **Pruebas/build:** 109 pruebas dirigidas y `npm run build` (incluye `tsc -b`) aprobados el
   10/12/2026, tras cambiar el generador del paquete y los datos del catálogo.
-- **Pendiente de despliegue:** API (`api/*`), frontend, Edge `publish-social-posts`. Aún no
-  desplegados; nada de este lote está disponible en producción.
+- **Despliegue:** API, frontend y Edge ya desplegados (ver arriba); nada de este lote está
+  publicado.
 - **Archivos a desplegar:** ver [production-files.json](../visual-engine/master-catalog/publication-lote5-1.0.2/production-files.json)
   (API, frontend, Edge y motor visual). El catálogo local y los paquetes no se publican;
   no usar `git add .`.
