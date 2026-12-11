@@ -44,8 +44,18 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+        // Solo el "shell" de la app: las imágenes grandes y el panel de administración no se precargan
+        // en la primera visita (competían con la carga de la página); se cachean al usarse.
+        globPatterns: ['**/*.{js,css,html,ico,svg,webmanifest}', 'icons/*.png', 'logo-aipetfriendly.png'],
+        globIgnores: ['**/AdminUsersSection-*.js', '**/jspdf*.js', '**/html2canvas*.js', '**/index.es-*.js', '**/jszip*.js', '**/purify*.js'],
         navigateFallbackDenylist: [/^\/api\//],
+        runtimeCaching: [
+          {
+            urlPattern: ({ request }: { request: Request }) => request.destination === 'image',
+            handler: 'CacheFirst',
+            options: { cacheName: 'images', expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 }, cacheableResponse: { statuses: [200] } },
+          },
+        ],
       },
     }),
   ],
@@ -73,16 +83,15 @@ export default defineConfig({
           if (!id.includes('node_modules')) {
             return undefined;
           }
-          if (id.includes('react') || id.includes('scheduler')) {
+          if (/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
             return 'react-vendor';
           }
           if (id.includes('@supabase')) {
             return 'supabase-vendor';
           }
-          if (id.includes('lucide-react')) {
-            return 'icons-vendor';
-          }
-          return 'vendor';
+          // El resto (jsPDF, mapas, etc.) sigue a quien lo importa: las librerías de carga diferida
+          // ya no se descargan de entrada dentro de un único "vendor".
+          return undefined;
         },
       },
     },

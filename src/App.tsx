@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CalendarDays,
@@ -15,7 +15,6 @@ import {
   Shield,
   ShoppingBag,
 } from 'lucide-react';
-import { AdminUsersSection } from './components/AdminUsersSection';
 import { AgendaSection } from './components/AgendaSection';
 import { AuthScreens } from './components/AuthScreens';
 import { BlogSection } from './components/BlogSection';
@@ -67,6 +66,9 @@ import type {
   PreventiveTask,
   SubscriptionState,
 } from './types';
+
+// El panel de administración pesa y solo lo usan los administradores: se descarga únicamente al abrir esa pestaña.
+const AdminUsersSection = lazy(() => import('./components/AdminUsersSection').then((module) => ({ default: module.AdminUsersSection })));
 
 const FREE_PET_LIMIT = 1;
 const FREE_AI_DAILY_LIMIT = 5;
@@ -1114,7 +1116,11 @@ function AppContent() {
           </div>
         );
       }
-      return <AdminUsersSection />;
+      return (
+        <Suspense fallback={<p role="status" className="rounded-2xl bg-white p-4 text-sm text-slate-500">Cargando administración…</p>}>
+          <AdminUsersSection />
+        </Suspense>
+      );
     }
 
     return <PaywallCard />;
