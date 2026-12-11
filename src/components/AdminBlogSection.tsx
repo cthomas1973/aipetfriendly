@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, Pencil, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
 import { attachBlogInfographic, deleteAdminBlogPost, fetchAdminBlogCandidatePool, fetchAdminBlogGenerationRuns, fetchAdminBlogPosts, fetchAllBeneficiosProductos, fetchBlogInfographics, previewBlogInfographic, publishBlogInfographic, updateAdminBlogPost } from '../lib/supabase';
 import { BlogEditorialAssets } from './BlogEditorialAssets';
+import { BlogPublicationPreview } from './BlogPublicationPreview';
 import { BlogCandidatePoolSummary, BlogRunTrace } from './BlogGenerationTrace';
 import { getGuidesSortedByDate } from '../data/petGuides';
 import type { BeneficioProducto, BlogCandidatePoolRow, BlogGenerationRun, BlogInfographicCandidate, BlogPost } from '../types';
@@ -330,6 +331,13 @@ export function AdminBlogSection() {
           <p className="mt-2 whitespace-pre-line text-sm text-slate-600 line-clamp-4">{row.content}</p>
         )}
 
+        {!isEditing && row.status === 'draft' && row.editorialMetadata && (
+          <div className="mt-3">
+            <BlogPublicationPreview key={`${row.id}:${row.editorialMetadata.visual_infographic?.id ?? ''}@${row.editorialMetadata.visual_infographic?.version ?? ''}`}
+              blogPostId={row.id} hasAssociation={Boolean(row.editorialMetadata.visual_infographic)} />
+          </div>
+        )}
+
         {!isEditing && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
@@ -428,9 +436,6 @@ export function AdminBlogSection() {
             {row.editorialMetadata.quality?.failed?.length ? <p className="mb-3 text-sm text-red-700">Motivos: {row.editorialMetadata.quality.failed.join(', ')}</p> : null}
             {row.imageUrl && <img src={row.imageUrl} alt={row.editorialMetadata.cover_alt || row.title} className="mx-auto mb-4 max-h-80 max-w-full object-contain" />}
             <div className="mb-4 whitespace-pre-line text-sm text-slate-700">{row.content}</div>
-            {row.status === 'draft' && row.editorialMetadata.visual_infographic && (
-              <p className="mb-3 text-sm text-slate-600">Para revisar la imagen privada, elegí nuevamente la composición en el borrador.</p>
-            )}
             <BlogEditorialAssets metadata={row.status === 'draft' && row.editorialMetadata.visual_infographic
               ? { ...row.editorialMetadata, infographic_url: undefined } : row.editorialMetadata} />
           </details>

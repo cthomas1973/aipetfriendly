@@ -195,6 +195,28 @@ export async function previewBlogInfographic(client, actor, input) {
   return image.bytes.toString('base64');
 }
 
+// Solo lectura: muestra la composicion ya asociada al borrador. No exige los controles de asociacion,
+// no modifica nada y nunca reemplaza una variante faltante por otra.
+export async function previewAssociatedInfographic(client, actor, input) {
+  if (!['horizontal', 'vertical'].includes(input?.format)) throw new Error('Formato de infografia invalido');
+  const { post } = one(await rpc(client, 'blog_editorial_revision_token', { p_id: input.blogPostId }), 'Borrador');
+  const association = post?.editorial_metadata?.visual_infographic;
+  if (typeof association?.id !== 'string' || typeof association?.version !== 'string') return { associated: false };
+  const record = one(await rpc(client, 'service_get_visual_infographic',
+    { p_actor: actor, p_id: association.id, p_version: association.version }), 'Infografia');
+  if (record.origin?.blogPostId !== input.blogPostId) throw new Error('La composicion asociada no corresponde a este articulo');
+  const files = Array.isArray(record.files) ? record.files : [];
+  const file = files.find((item) => item.format === input.format);
+  const result = {
+    associated: true, id: record.id, version: record.version, name: record.name, approval: record.approval,
+    format: input.format, available: { horizontal: files.some((item) => item.format === 'horizontal'), vertical: files.some((item) => item.format === 'vertical') },
+    image: null, width: null, height: null,
+  };
+  if (!file) return result;
+  const image = await readVerifiedPrivateStorageImage(client, { ...file, format: 'png' });
+  return { ...result, image: image.bytes.toString('base64'), width: file.width, height: file.height };
+}
+
 export async function attachBlogInfographic(client, actor, input) {
   if (input.confirmEditorialReview !== true) throw new Error('Se requiere revisar la imagen completa junto con el articulo');
   const { article, token } = await reviewedBlogDraft(client, input.blogPostId);

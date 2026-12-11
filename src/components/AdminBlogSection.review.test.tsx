@@ -3,16 +3,81 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ posts: vi.fn(), runs: vi.fn(), products: vi.fn(), save: vi.fn(), pool: vi.fn(async () => []),
-  listInfographics: vi.fn(), previewInfographic: vi.fn(), attachInfographic: vi.fn(), publishInfographic: vi.fn() }));
+  listInfographics: vi.fn(), previewInfographic: vi.fn(), attachInfographic: vi.fn(), publishInfographic: vi.fn(), previewAssociated: vi.fn() }));
 vi.mock('../lib/supabase', () => ({ fetchAdminBlogPosts: api.posts, fetchAdminBlogGenerationRuns: api.runs, fetchAdminBlogCandidatePool: api.pool,
   fetchAllBeneficiosProductos: api.products, updateAdminBlogPost: api.save, deleteAdminBlogPost: vi.fn(),
   fetchBlogInfographics: api.listInfographics, previewBlogInfographic: api.previewInfographic,
-  attachBlogInfographic: api.attachInfographic, publishBlogInfographic: api.publishInfographic }));
+  attachBlogInfographic: api.attachInfographic, publishBlogInfographic: api.publishInfographic,
+  previewAssociatedBlogInfographic: api.previewAssociated }));
 vi.mock('../data/petGuides', () => ({ getGuidesSortedByDate: () => [] }));
 import { AdminBlogSection } from './AdminBlogSection';
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
+const previewOf = (name: string) => ({ associated: true, id: 'infographic-fixture', version: '1.1.0', name, approval: 'approved',
+  format: 'horizontal', available: { horizontal: true, vertical: true }, image: 'data:image/png;base64,cHJ1ZWJh', width: 1800, height: 1200 });
+const draftWith = (id: string, title: string, extra: Record<string, unknown> = {}, metadata: Record<string, unknown> = {}) => ({ id, title, slug: id, content: 'Texto del borrador',
+  status: 'draft', createdAt: '2026-10-27T18:00:00Z', estimatedReadingTime: 3,
+  editorialMetadata: { editorial_version: 'editorial-v2', quality: { ready: true }, infographic_validation: { valid: true }, ...metadata }, ...extra });
+const association = { id: 'infographic-fixture', version: '1.1.0', editorial_review: 'confirmed' };
 describe('revision administrativa real', () => {
+  it('muestra la vista previa en la tarjeta del borrador, antes de «Requiere tu decisión» y sin duplicarla ni modificar nada', async () => {
+    api.products.mockResolvedValue([]); api.runs.mockResolvedValue([]);
+    api.posts.mockResolvedValue([draftWith('post', 'Artículo', {}, { visual_infographic: association, humanDecisionRequired: true,
+      quality: { ready: true, humanDecisionRequired: true, review_warnings: ['seo'] } })]);
+    api.previewAssociated.mockResolvedValue(previewOf('Consejos'));
+    const { container } = render(<AdminBlogSection />);
+    expect(await screen.findByAltText('Vista previa horizontal (blog): Consejos')).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Vista previa de publicación' })).toHaveLength(1);
+    const details = container.querySelector('details') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('[aria-label="Vista previa de publicación"]')).toBeNull();
+    const region = screen.getByRole('region', { name: 'Vista previa de publicación' });
+    const decision = screen.getByText('Requiere tu decisión: no superó todos los controles automáticos');
+    const content = screen.getAllByText('Texto del borrador')[0];
+    expect(content.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(region.compareDocumentPosition(decision) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(api.previewAssociated).toHaveBeenCalledTimes(1);
+    expect(api.previewAssociated).toHaveBeenCalledWith({ blogPostId: 'post', format: 'horizontal' });
+    expect(screen.getByRole('button', { name: 'Editar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Descartar' })).toBeTruthy();
+    expect(api.save).not.toHaveBeenCalled();
+    expect(api.attachInfographic).not.toHaveBeenCalled();
+    expect(api.publishInfographic).not.toHaveBeenCalled();
+    expect(api.listInfographics).not.toHaveBeenCalled();
+  });
+
+  it('carga la imagen solo de las tarjetas que entran en pantalla', async () => {
+    const callbacks: Array<{ element: Element; fire: () => void }> = [];
+    class FakeObserver {
+      private readonly callback: IntersectionObserverCallback;
+      constructor(callback: IntersectionObserverCallback) { this.callback = callback; }
+      observe(element: Element) { callbacks.push({ element, fire: () => this.callback([{ isIntersecting: true, target: element } as IntersectionObserverEntry], this as unknown as IntersectionObserver) }); }
+      disconnect() {}
+      unobserve() {}
+    }
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    api.products.mockResolvedValue([]); api.runs.mockResolvedValue([]);
+    api.posts.mockResolvedValue([draftWith('uno', 'Primero', {}, { visual_infographic: association }), draftWith('dos', 'Segundo', {}, { visual_infographic: association })]);
+    api.previewAssociated.mockImplementation(async ({ blogPostId }: { blogPostId: string }) => previewOf(`Composición ${blogPostId}`));
+    render(<AdminBlogSection />);
+    await screen.findAllByRole('region', { name: 'Vista previa de publicación' });
+    expect(callbacks).toHaveLength(2);
+    expect(api.previewAssociated).not.toHaveBeenCalled();
+    callbacks[1].fire();
+    expect(await screen.findByAltText('Vista previa horizontal (blog): Composición dos')).toBeTruthy();
+    expect(api.previewAssociated).toHaveBeenCalledTimes(1);
+    expect(api.previewAssociated).toHaveBeenCalledWith({ blogPostId: 'dos', format: 'horizontal' });
+    expect(screen.queryByAltText('Vista previa horizontal (blog): Composición uno')).toBeNull();
+  });
+
+  it('avisa en la tarjeta cuando el borrador no tiene infografía asociada, sin consultar nada', async () => {
+    api.products.mockResolvedValue([]); api.runs.mockResolvedValue([]);
+    api.posts.mockResolvedValue([draftWith('post', 'Sin infografía')]);
+    render(<AdminBlogSection />);
+    expect(await screen.findByText('Este artículo todavía no tiene una infografía asociada.')).toBeTruthy();
+    expect(api.previewAssociated).not.toHaveBeenCalled();
+  });
+
   it('exige revisar la vista previa antes de asociar y publica por el servicio protegido', async () => {
     api.products.mockResolvedValue([]); api.runs.mockResolvedValue([]);
     const row = { id: 'post', title: 'Artículo', slug: 'articulo', content: 'Texto', status: 'draft',
@@ -23,6 +88,7 @@ describe('revision administrativa real', () => {
     api.posts.mockResolvedValueOnce([row]).mockResolvedValue([associated]);
     api.listInfographics.mockResolvedValue([{ id: 'infographic-fixture', version: '1.0.0', name: 'Consejos' }]);
     api.previewInfographic.mockResolvedValue('data:image/png;base64,cHJ1ZWJh');
+    api.previewAssociated.mockResolvedValue(previewOf('Consejos'));
     api.attachInfographic.mockResolvedValue(undefined); api.publishInfographic.mockResolvedValue(undefined);
     render(<AdminBlogSection />);
     fireEvent.click(await screen.findByRole('button', { name: 'Elegir infografía aprobada' }));

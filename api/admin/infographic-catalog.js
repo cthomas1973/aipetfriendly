@@ -3,7 +3,8 @@ import { getEnvOrThrow, getSupabaseAdminClient, sendJson } from '../cron/generat
 import publicInfographicHandler from './_infographic-public.js';
 import { bindInfographicResourceOriginal, listPublishedInfographics, registerRemoteInfographic,
   reviewRemoteInfographic, scheduleInfographicSocialPost, listBlogInfographics, previewBlogInfographic,
-  attachBlogInfographic, publishBlogInfographic, uploadInfographicOriginal, getBlogInfographicContext } from './_infographic-service.js';
+  previewAssociatedInfographic, attachBlogInfographic, publishBlogInfographic, uploadInfographicOriginal,
+  getBlogInfographicContext } from './_infographic-service.js';
 
 export default async function handler(req, res) {
   if (req.method === 'GET') return publicInfographicHandler(req, res);
@@ -37,6 +38,9 @@ export default async function handler(req, res) {
     }
     if (action === 'preview-blog') {
       return sendJson(res, 200, { image: await previewBlogInfographic(admin, user.id, input) });
+    }
+    if (action === 'preview-associated') {
+      return sendJson(res, 200, await previewAssociatedInfographic(admin, user.id, input));
     }
     if (action === 'upload') {
       return sendJson(res, 200, { file: await uploadInfographicOriginal(admin, user.id, input) });

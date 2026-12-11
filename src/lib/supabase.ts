@@ -59,6 +59,8 @@ import type {
   SocialPostPlatform,
   PublishedInfographic,
   BlogInfographicCandidate,
+  AssociatedInfographicPreview,
+  InfographicPreviewFormat,
   UserAccessLevel,
   VeterinaryClaimLanding,
   VeterinaryClaimPreview,
@@ -2846,6 +2848,28 @@ export async function previewBlogInfographic(input: { blogPostId: string; id: st
   const result = await infographicAdminRequest('preview-blog', input);
   if (typeof result.image !== 'string' || !result.image) throw new Error('Vista previa inválida.');
   return `data:image/png;base64,${result.image}`;
+}
+
+export async function previewAssociatedBlogInfographic(
+  input: { blogPostId: string; format: InfographicPreviewFormat },
+): Promise<AssociatedInfographicPreview> {
+  const result = await infographicAdminRequest('preview-associated', input);
+  if (result.associated === false) return { associated: false };
+  const available = result.available as Record<string, unknown> | undefined;
+  if (result.associated !== true || typeof result.id !== 'string' || typeof result.version !== 'string'
+    || typeof result.name !== 'string' || typeof result.approval !== 'string'
+    || (result.format !== 'horizontal' && result.format !== 'vertical')
+    || !available || typeof available.horizontal !== 'boolean' || typeof available.vertical !== 'boolean'
+    || (result.image !== null && typeof result.image !== 'string')) {
+    throw new Error('Vista previa de la infografía inválida.');
+  }
+  return {
+    associated: true, id: result.id, version: result.version, name: result.name, approval: result.approval,
+    format: result.format, available: { horizontal: available.horizontal, vertical: available.vertical },
+    image: result.image ? `data:image/png;base64,${result.image}` : null,
+    width: typeof result.width === 'number' ? result.width : null,
+    height: typeof result.height === 'number' ? result.height : null,
+  };
 }
 
 export async function attachBlogInfographic(input: { blogPostId: string; id: string; version: string }): Promise<void> {

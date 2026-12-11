@@ -796,6 +796,24 @@ export interface BlogInfographicCandidate {
   name: string;
 }
 
+export type InfographicPreviewFormat = 'horizontal' | 'vertical';
+
+// Vista previa de solo lectura de la composicion ya asociada a un borrador.
+export type AssociatedInfographicPreview =
+  | { associated: false }
+  | {
+    associated: true;
+    id: string;
+    version: string;
+    name: string;
+    approval: string;
+    format: InfographicPreviewFormat;
+    available: Record<InfographicPreviewFormat, boolean>;
+    image: string | null;
+    width: number | null;
+    height: number | null;
+  };
+
 export interface SocialPostTarget {
   platform: SocialPostPlatform;
   status: SocialPostTargetStatus;
