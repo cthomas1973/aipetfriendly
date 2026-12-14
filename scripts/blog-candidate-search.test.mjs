@@ -125,7 +125,8 @@ function createDb({ posts = [], candidates = [] } = {}) {
     finish_blog_generation(args) {
       const run = leased(args.p_id, args.p_token);
       const payload = run?.payload;
-      if (!run || run.stage !== 'finalize' || payload.quality?.ready !== true || !payload.cover_url || !payload.infographic_url || !(payload.sources?.length >= 1)) {
+      if (!run || run.stage !== 'finalize' || payload.quality?.ready !== true || !payload.cover_url
+        || (!payload.infographic_url && payload.infographic_validation?.pending !== true) || !(payload.sources?.length >= 1)) {
         return { data: null, error: { message: 'Borrador incompleto' } };
       }
       // Replica del trigger guard_blog_generated_post_vet_review: sin aprobacion para este texto exacto no se inserta el post.
@@ -136,7 +137,7 @@ function createDb({ posts = [], candidates = [] } = {}) {
         return { data: null, error: { message: 'Borrador bloqueado: falta una revision semantica veterinaria aprobada para este texto' } };
       }
       const post = { id: `post-${db.posts.length + 1}`, title: payload.title, slug: payload.slug, content: payload.content, topic: payload.topic, status: 'draft', species: payload.species,
-        quality: structuredClone(payload.quality),
+        quality: structuredClone(payload.quality), infographic_url: payload.infographic_url, infographic_validation: structuredClone(payload.infographic_validation),
         // Replica del guard 063: sin snapshot que coincida con el contenido el borrador nace invalidado y no puede publicarse.
         invalidated: payload.validation_snapshot?.content !== payload.content || payload.validation_snapshot?.title !== payload.title };
       db.posts.push(post);
@@ -584,9 +585,12 @@ describe('ciclo completo hasta el borrador', () => {
     expect(stages).toEqual(expect.arrayContaining(['cover', 'infographic', 'finalize']));
     expect(generateCover).toHaveBeenCalledTimes(1);
     expect([...db.assets.keys()].some((path) => path.endsWith('/cover.png'))).toBe(true);
-    expect([...db.assets.keys()].some((path) => /infographic-/.test(path))).toBe(true);
+    // La infografia definitiva se compone y aprueba en Admin: el borrador nace pendiente, sin grafico generico.
+    expect([...db.assets.keys()].some((path) => /infographic-/.test(path))).toBe(false);
     expect(db.posts).toHaveLength(2);
     expect(db.posts.at(-1)).toMatchObject({ status: 'draft', species: 'dog', invalidated: false });
+    expect(db.posts.at(-1).infographic_url).toBe('');
+    expect(db.posts.at(-1).infographic_validation).toMatchObject({ valid: false, pending: true, reason: 'visual_engine_pending' });
     expect([...db.candidates.values()][0]).toMatchObject({ status: 'used', permanent: true });
     expect(db.nextEligible - db.lastSuccess).toBe(36 * HOUR);
   });

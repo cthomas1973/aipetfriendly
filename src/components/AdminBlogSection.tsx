@@ -430,7 +430,7 @@ export function AdminBlogSection() {
               <div><dt className="font-semibold">Slug</dt><dd className="break-all">{row.slug}</dd></div>
               <div><dt className="font-semibold">Meta descripción</dt><dd>{row.metaDescription || 'Automática'}</dd></div>
               <div><dt className="font-semibold">Revisión</dt><dd>{row.editorialMetadata.quality?.reviewScope || 'Validación automática; no es aprobación humana.'}</dd></div>
-              <div><dt className="font-semibold">Infografía</dt><dd>{row.editorialMetadata.infographic_validation?.valid ? 'Vinculada al texto validado' : 'Pendiente de validar'}</dd></div>
+              <div><dt className="font-semibold">Infografía</dt><dd>{row.editorialMetadata.infographic_validation?.valid ? 'Vinculada al texto validado' : row.editorialMetadata.infographic_validation?.pending ? 'Pendiente: todavía no se creó la infografía de este artículo' : 'Pendiente de validar'}</dd></div>
             </dl>
             {row.editorialMetadata.quality?.criteria && <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">{Object.entries(row.editorialMetadata.quality.criteria).map(([name, valid]) => <li key={name}>{name}: {valid ? 'Comprobado' : 'Pendiente'}</li>)}</ul>}
             {row.editorialMetadata.quality?.failed?.length ? <p className="mb-3 text-sm text-red-700">Motivos: {row.editorialMetadata.quality.failed.join(', ')}</p> : null}

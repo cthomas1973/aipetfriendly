@@ -451,7 +451,7 @@ const summarizeSelection = (selection) => {
   return { ...summary, source: { id: source.id, url: source.url, title: source.title, organization: source.organization, consulted_at: source.consulted_at, http_status: source.http_status } };
 };
 
-export async function runEditorialGeneration(admin, { origin = 'scheduled', generateCover, generateText, reviewText = reviewVerifiedArticle, infographic = renderInfographic,
+export async function runEditorialGeneration(admin, { origin = 'scheduled', generateCover, generateText, reviewText = reviewVerifiedArticle, infographic = null,
   requestJson = requestEditorialJson, fetcher = fetch, selector = runSelectionPulse, drafter = draftSelectedArticle } = {}) {
   const claim = await admin.rpc('claim_blog_generation', { p_origin: origin });
   if (claim.error) throw new Error(`No se pudo reservar la corrida: ${claim.error.message}`);
@@ -583,10 +583,17 @@ export async function runEditorialGeneration(admin, { origin = 'scheduled', gene
       nextStage = 'infographic';
     } else if (run.stage === 'infographic') {
       const visualHash = infographicContentHash(payload);
-      payload.infographic_url = await ensureGenerationAsset(admin, run.id, `infographic-${visualHash.slice(0, 20)}`, () => infographic(payload));
       payload.infographic_alt = `${payload.visual_plan.title}. ${payload.visual_plan.sections.map((section) => section.heading).join('. ')}.`;
       payload.infographic_caption = 'Resumen visual de las ideas desarrolladas en este articulo. Fuentes consultadas al final.';
-      payload.infographic_validation = { valid: true, content_hash: visualHash, logo_sha256: OFFICIAL_LOGO_SHA256, renderer: INFOGRAPHIC_VERSION };
+      if (infographic) {
+        payload.infographic_url = await ensureGenerationAsset(admin, run.id, `infographic-${visualHash.slice(0, 20)}`, () => infographic(payload));
+        payload.infographic_validation = { valid: true, content_hash: visualHash, logo_sha256: OFFICIAL_LOGO_SHA256, renderer: INFOGRAPHIC_VERSION };
+      } else {
+        // La infografia definitiva se compone con los elementos aprobados del Visual Engine y se revisa en Admin:
+        // el borrador queda con la infografia pendiente y no es publicable hasta vincular una composicion aprobada.
+        payload.infographic_url = '';
+        payload.infographic_validation = { valid: false, pending: true, content_hash: visualHash, reason: 'visual_engine_pending' };
+      }
       // finish_blog_generation lee el payload guardado (y el guardado libera la reserva): el snapshot debe persistirse en esta etapa.
       payload.validation_snapshot = validationSnapshotOf(payload);
       nextStage = 'finalize';
@@ -594,7 +601,8 @@ export async function runEditorialGeneration(admin, { origin = 'scheduled', gene
       const finalPolicyRejection = await retainForEditorialPolicy(payload);
       if (finalPolicyRejection) return finalPolicyRejection;
       if (payload.editorial_version === EDITORIAL_VERSION) {
-        const validGraphic = payload.infographic_validation?.valid === true && payload.infographic_validation.content_hash === infographicContentHash(payload);
+        const validGraphic = (payload.infographic_validation?.valid === true || payload.infographic_validation?.pending === true)
+          && payload.infographic_validation.content_hash === infographicContentHash(payload);
         const snapshot = payload.validation_snapshot;
         const validSnapshot = snapshot?.content === payload.content && snapshot?.title === payload.title && snapshot?.cover_url === payload.cover_url
           && snapshot?.infographic_url === payload.infographic_url;

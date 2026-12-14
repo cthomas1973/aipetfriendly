@@ -149,7 +149,8 @@ async function reviewedBlogDraft(client, blogPostId) {
     || article.meta_description !== post.meta_description || article.source_name !== post.source_name
     || article.slug !== post.slug || article.quality?.ready !== true
     || article.quality?.veterinaryReviewRequired === true || !vetReviewIsValid(article)
-    || !validateVisualPlan(article).valid || article.infographic_validation?.valid !== true
+    || !validateVisualPlan(article).valid
+    || (article.infographic_validation?.valid !== true && article.infographic_validation?.pending !== true)
     || !snapshot || snapshot.content !== post.content || snapshot.title !== post.title
     || snapshot.cover_url !== post.image_url || snapshot.source_name !== post.source_name
     || snapshot.infographic_url !== article.infographic_url

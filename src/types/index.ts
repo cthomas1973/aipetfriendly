@@ -407,7 +407,7 @@ export interface BlogEditorialMetadata {
   evidence?: Array<{ source_id: string; claim: string; quote: string }>;
   visual_plan?: { kind: string; title: string; closing: string; sections: Array<{ heading: string; layout: string; items: Array<{ icon: string; label: string; anchor: string }> }> };
   brand?: { logo_sha256: string; renderer: string };
-  infographic_validation?: { valid: boolean; content_hash?: string; logo_sha256?: string; renderer?: string };
+  infographic_validation?: { valid: boolean; pending?: boolean; reason?: string; content_hash?: string; logo_sha256?: string; renderer?: string };
   validation_snapshot?: { content?: string; title?: string; cover_url?: string; source_name?: string; infographic_url?: string };
   vet_review?: { approved: boolean; confidence?: number | null; issues?: string[]; invalidated?: boolean; invalidated_reason?: string; invalidated_at?: string };
   quality?: { ready: boolean; failed: string[]; veterinaryReviewRequired: boolean; humanEditorialReviewRequired: boolean;
