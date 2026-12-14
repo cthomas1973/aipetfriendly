@@ -210,6 +210,27 @@ describe('etapas persistidas y borrador', () => {
     await expect(runEditorialGeneration(admin, { generateCover: async () => { throw new Error('Error'); } })).rejects.toThrow();
     expect(rpc.mock.calls[1][1].p_stage).toBe('retained');
   });
+  it('en la etapa de infografia no dibuja el grafico generico: deja la infografia pendiente y guarda el plan visual', async () => {
+    const payload = { ...articleFixture(), species: 'cat', quality: { ready: true }, cover_url: 'https://example.test/cover.png', sources: [source], visual_plan: { title: 'Cuidados compartidos', sections: [{ heading: 'Preparación' }] } };
+    const plan = { title: 'Cuidados compartidos', subtitle: 'Prepará todo con tiempo y calma.', footer: 'Vamos tranquilos', steps: [1, 2, 3].map((n) => ({
+      heading: `Paso número ${n}`, detail: 'Hacelo de a poco y con calma.', scene: { key: `escena-${n}`, action: `La cuidadora y el gato realizan la actividad número ${n} en el living de la casa.`, setting: 'home', needs_person: true, objects: [] } })) };
+    const rpc = vi.fn(async (name) => name === 'claim_blog_generation' ? { data: { id: 'run', lease_token: 'token', stage: 'infographic', payload, attempts: 1 }, error: null } : { data: true, error: null });
+    const upload = vi.fn();
+    const admin = { rpc, storage: { from: () => ({ upload }) } };
+    expect(await runEditorialGeneration(admin, { requestJson: async () => plan })).toMatchObject({ stage: 'finalize' });
+    expect(upload).not.toHaveBeenCalled();
+    const saved = rpc.mock.calls.find(([name]) => name === 'save_blog_generation_stage')[1].p_payload;
+    expect(saved).toMatchObject({ infographic_url: '', infographic_validation: { valid: false, pending: true }, infographic_plan: { status: 'proposed', estimated_generations: 6 } });
+    expect(saved.validation_snapshot.infographic_url).toBe('');
+  });
+  it('si el plan visual falla, el borrador sigue su camino con el plan marcado como fallido', async () => {
+    const payload = { ...articleFixture(), species: 'cat', quality: { ready: true }, cover_url: 'https://example.test/cover.png', sources: [source], visual_plan: { title: 'Cuidados compartidos', sections: [{ heading: 'Preparación' }] } };
+    const rpc = vi.fn(async (name) => name === 'claim_blog_generation' ? { data: { id: 'run', lease_token: 'token', stage: 'infographic', payload, attempts: 1 }, error: null } : { data: true, error: null });
+    expect(await runEditorialGeneration({ rpc }, { requestJson: async () => { throw new Error('Proveedor de texto HTTP 500'); } })).toMatchObject({ stage: 'finalize' });
+    const saved = rpc.mock.calls.find(([name]) => name === 'save_blog_generation_stage')[1].p_payload;
+    expect(saved.infographic_plan).toMatchObject({ status: 'failed', error: expect.stringContaining('500') });
+    expect(saved.infographic_validation.pending).toBe(true);
+  });
   it('solo finaliza con ambas imagenes y conserva status draft de la RPC', async () => {
     const base = { ...articleFixture(), sources: [source], quality: { ready: true }, cover_url: 'https://example.test/cover.png', infographic_url: 'https://example.test/info.png' };
     // Desde la revision semantica veterinaria, finalizar exige una aprobacion vigente para este texto exacto.

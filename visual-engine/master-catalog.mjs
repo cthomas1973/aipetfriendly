@@ -127,8 +127,9 @@ export async function loadMasterCatalog({ directory = MASTER_DIRECTORY } = {}) {
     if (oldSource) previous.set(old.id, [...(previous.get(old.id) || []), { variant: old, source: oldSource }]);
     family.variants[index] = proposal.variant;
     provenance.sources.push(proposal.source);
-    validateMasterInventory(standard, inventory, provenance.sources);
   }
+  // Se valida con todas las propuestas cargadas: una propuesta puede referenciar el origen de otra que se ordena despues por nombre.
+  if (records.length) validateMasterInventory(standard, inventory, provenance.sources);
   for (const source of provenance.sources) {
     const bytes = await readFile(path.join(directory, source.file));
     assert(sha256(bytes) === source.sha256, `Original modificado: ${source.id}`);

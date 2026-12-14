@@ -72,10 +72,22 @@ describe('revision administrativa real', () => {
 
   it('avisa en la tarjeta cuando el borrador no tiene infografía asociada, sin consultar nada', async () => {
     api.products.mockResolvedValue([]); api.runs.mockResolvedValue([]);
-    api.posts.mockResolvedValue([draftWith('post', 'Sin infografía')]);
+    api.posts.mockResolvedValue([draftWith('post', 'Sin infografía', {}, { infographic_validation: { valid: false, pending: true },
+      infographic_plan: { version: 1, status: 'failed', error: 'Plan visual invalido' } })]);
     render(<AdminBlogSection />);
     expect(await screen.findByText('Este artículo todavía no tiene una infografía asociada.')).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Plan de infografía' })).toBeTruthy();
     expect(api.previewAssociated).not.toHaveBeenCalled();
+  });
+
+  it('con infografía asociada no muestra el plan', async () => {
+    api.products.mockResolvedValue([]); api.runs.mockResolvedValue([]);
+    api.posts.mockResolvedValue([draftWith('post', 'Con infografía', {}, { visual_infographic: association, infographic_validation: { valid: true },
+      infographic_plan: { version: 1, status: 'failed' } })]);
+    api.previewAssociated.mockResolvedValue(previewOf('Consejos'));
+    render(<AdminBlogSection />);
+    await screen.findByRole('region', { name: 'Vista previa de publicación' });
+    expect(screen.queryByRole('region', { name: 'Plan de infografía' })).toBeNull();
   });
 
   it('exige revisar la vista previa antes de asociar y publica por el servicio protegido', async () => {

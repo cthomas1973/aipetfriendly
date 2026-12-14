@@ -3,6 +3,7 @@ import { CheckCircle2, Loader2, Pencil, RefreshCw, Trash2, Undo2, X } from 'luci
 import { attachBlogInfographic, deleteAdminBlogPost, fetchAdminBlogCandidatePool, fetchAdminBlogGenerationRuns, fetchAdminBlogPosts, fetchAllBeneficiosProductos, fetchBlogInfographics, previewBlogInfographic, publishBlogInfographic, updateAdminBlogPost } from '../lib/supabase';
 import { BlogEditorialAssets } from './BlogEditorialAssets';
 import { BlogPublicationPreview } from './BlogPublicationPreview';
+import { InfographicPlanPanel } from './InfographicPlanPanel';
 import { BlogCandidatePoolSummary, BlogRunTrace } from './BlogGenerationTrace';
 import { getGuidesSortedByDate } from '../data/petGuides';
 import type { BeneficioProducto, BlogCandidatePoolRow, BlogGenerationRun, BlogInfographicCandidate, BlogPost } from '../types';
@@ -332,9 +333,12 @@ export function AdminBlogSection() {
         )}
 
         {!isEditing && row.status === 'draft' && row.editorialMetadata && (
-          <div className="mt-3">
+          <div className="mt-3 space-y-3">
             <BlogPublicationPreview key={`${row.id}:${row.editorialMetadata.visual_infographic?.id ?? ''}@${row.editorialMetadata.visual_infographic?.version ?? ''}`}
               blogPostId={row.id} hasAssociation={Boolean(row.editorialMetadata.visual_infographic)} />
+            {!row.editorialMetadata.visual_infographic && (
+              <InfographicPlanPanel plan={row.editorialMetadata.infographic_plan} pending={row.editorialMetadata.infographic_validation?.pending === true} />
+            )}
           </div>
         )}
 

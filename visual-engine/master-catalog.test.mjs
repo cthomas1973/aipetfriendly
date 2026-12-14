@@ -11,7 +11,7 @@ describe('catalogo maestro de retrato editorial', () => {
   it('conserva originales verificables y distingue referencia, propuesta y plan', async () => {
     const catalog = await loadMasterCatalog();
     expect(catalog.standard).toMatchObject({ ...OFFICIAL_STANDARD, status: 'approved' });
-    expect(catalog.inventory.families).toHaveLength(45);
+    expect(catalog.inventory.families).toHaveLength(48);
     expect(catalog.resources).toHaveLength(catalog.inventory.families.reduce((total, family) => total + family.variants.length, 0));
     expect(catalog.resources.filter((r) => r.source).map((r) => r.id)).toEqual(expect.arrayContaining([
       'char-dog-canelo-puppy', 'char-dog-canelo-adult', 'char-dog-canelo-senior',

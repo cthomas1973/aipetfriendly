@@ -408,6 +408,7 @@ export interface BlogEditorialMetadata {
   visual_plan?: { kind: string; title: string; closing: string; sections: Array<{ heading: string; layout: string; items: Array<{ icon: string; label: string; anchor: string }> }> };
   brand?: { logo_sha256: string; renderer: string };
   infographic_validation?: { valid: boolean; pending?: boolean; reason?: string; content_hash?: string; logo_sha256?: string; renderer?: string };
+  infographic_plan?: InfographicPlan;
   validation_snapshot?: { content?: string; title?: string; cover_url?: string; source_name?: string; infographic_url?: string };
   vet_review?: { approved: boolean; confidence?: number | null; issues?: string[]; invalidated?: boolean; invalidated_reason?: string; invalidated_at?: string };
   quality?: { ready: boolean; failed: string[]; veterinaryReviewRequired: boolean; humanEditorialReviewRequired: boolean;
@@ -797,6 +798,28 @@ export interface BlogInfographicCandidate {
 }
 
 export type InfographicPreviewFormat = 'horizontal' | 'vertical';
+
+// Plan visual propuesto al crear el borrador (no genera imágenes por sí solo).
+export interface InfographicPlanElement { id: string; version: string; role: string }
+export interface InfographicPlanStep {
+  heading: string;
+  detail: string;
+  scene: { key: string; action: string; setting: string; needs_person: boolean; objects: string[]; described_objects?: string[];
+    references: InfographicPlanElement[]; status: string; formats: InfographicPreviewFormat[] };
+}
+export interface InfographicPlan {
+  version: number;
+  status: 'proposed' | 'failed' | string;
+  error?: string;
+  created_at?: string;
+  species?: string | null;
+  title?: string;
+  subtitle?: string;
+  footer?: string;
+  steps?: InfographicPlanStep[];
+  elements?: { reused: InfographicPlanElement[]; missing: { kind: string; description: string }[] };
+  estimated_generations?: number;
+}
 
 // Vista previa de solo lectura de la composicion ya asociada a un borrador.
 export type AssociatedInfographicPreview =

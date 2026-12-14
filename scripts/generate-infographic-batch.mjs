@@ -9,6 +9,10 @@ import { registerMasterPlan, registerMasterProposal } from '../visual-engine/mas
 import { generateMasterScene } from '../visual-engine/scene-generation.mjs';
 import { prepareInfographicArtDirection } from '../visual-engine/art-direction.mjs';
 import { articles, batchBrief, BATCH_ID, missingScenes, SCENE_VERSION } from '../visual-engine/infographic-batch.mjs';
+
+// Definicion del lote original; otros articulos aportan la suya con la misma forma.
+export const lote5 = { id: BATCH_ID, articles, scenes: missingScenes, brief: batchBrief,
+  consent: 'Autorización expresa del administrador del 9 de diciembre de 2026 para generar únicamente faltantes del lote de cinco infografías, sin reintentos ni aprobación automática de imágenes o licencias.' };
 import { sha256 } from '../visual-engine/catalog.mjs';
 
 export async function preserveSceneResponse(response, key) {
@@ -18,7 +22,8 @@ export async function preserveSceneResponse(response, key) {
   return { sanitizedBody, response: new Response(raw, { status: response.status, headers: response.headers }) };
 }
 
-export async function generateMissingBatchScenes({ execute = false, env = process.env, fetcher = fetch } = {}) {
+export async function generateMissingBatchScenes({ execute = false, env = process.env, fetcher = fetch, batch = lote5 } = {}) {
+  const { articles, scenes: missingScenes, brief: batchBrief, id: BATCH_ID } = batch;
   const model = (env.BLOG_IMAGE_MODEL || env.AI_IMAGE_MODEL || 'gpt-image-2.6-sunburst').trim();
   assert.equal(model, 'gpt-image-2.6-sunburst', 'El lote requiere Sunburst 2.6');
   if (execute) assert(env.AI_API_KEY?.trim(), 'Falta AI_API_KEY');
@@ -30,7 +35,7 @@ export async function generateMissingBatchScenes({ execute = false, env = proces
       results.push({ id: scene.id, state: 'existing', visual: current.approval.visual, license: current.license.status });
       continue;
     }
-    const brief = batchBrief(scene.article);
+    const brief = batchBrief(scene.article, scene);
     const prepared = prepareInfographicArtDirection(brief).requests[scene.format];
     const references = [];
     for (const reference of scene.references) {
@@ -61,13 +66,14 @@ export async function generateMissingBatchScenes({ execute = false, env = proces
     let http = null;
     let requestId = null;
     try {
-      if (!current) await registerMasterPlan({ familyId: scene.familyId, variant: { id: scene.id,
+      if (!current) await registerMasterPlan({ familyId: scene.familyId,
+        ...(scene.family && !catalog.inventory.families.some((family) => family.id === scene.familyId) ? { family: scene.family } : {}), variant: { id: scene.id,
         name: `${articles[scene.article].title} · ${scene.format} · ${BATCH_ID}`, status: 'planned',
         articleId: summary.articleId, infographicId: articles[scene.article].id, format: scene.format,
         generationRun: path.relative(MASTER_DIRECTORY, directory).split(path.sep).join('/') } });
       const input = { resourceId: scene.id, version: SCENE_VERSION, format: scene.format, brief,
         references: scene.references, recoveryFile: path.join(directory, 'resultado-original.png'),
-        consent: 'Autorización expresa del administrador del 9 de diciembre de 2026 para generar únicamente faltantes del lote de cinco infografías, sin reintentos ni aprobación automática de imágenes o licencias.' };
+        consent: batch.consent };
       await save('plan.json', input);
       const resource = await generateMasterScene(input, { env,
         reviewRequest: async (request) => {
@@ -178,9 +184,12 @@ export async function recoverReceivedBatchScenes() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const mode = process.argv[2];
-  if (!['--preflight', '--generate', '--recover'].includes(mode)) throw new Error('Uso: node scripts\\generate-infographic-batch.mjs --preflight|--generate|--recover');
+  if (!['--preflight', '--generate', '--recover'].includes(mode)) throw new Error('Uso: node scripts\\generate-infographic-batch.mjs --preflight|--generate|--recover [modulo-del-lote]');
   const env = { ...loadEnv('development', process.cwd(), ['AI_', 'BLOG_IMAGE_MODEL']), ...process.env };
-  const results = mode === '--recover' ? await recoverReceivedBatchScenes() : await generateMissingBatchScenes({ execute: mode === '--generate', env });
-  console.log(JSON.stringify({ batch: BATCH_ID, results }, null, 2));
+  const batchModule = process.argv[3];
+  if (batchModule && mode === '--recover') throw new Error('--recover solo aplica al lote original');
+  const batch = batchModule ? (await import(pathToFileURL(path.resolve(batchModule)).href)).batch : lote5;
+  const results = mode === '--recover' ? await recoverReceivedBatchScenes() : await generateMissingBatchScenes({ execute: mode === '--generate', env, batch });
+  console.log(JSON.stringify({ batch: batch.id, results }, null, 2));
   if (results.some((r) => r.state === 'failed' || r.state === 'already-attempted')) process.exitCode = 1;
 }

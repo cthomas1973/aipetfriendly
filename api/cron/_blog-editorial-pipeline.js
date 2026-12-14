@@ -4,6 +4,7 @@ import { evaluateEditorialContent, validateEditorialTopic } from './_editorial-p
 import { INFOGRAPHIC_VERSION, infographicContentHash, loadOfficialLogo, OFFICIAL_LOGO_SHA256, renderVisualInfographic, validateVisualPlan } from './_blog-infographic.js';
 import { canonicalText, contentFingerprint, verifySource } from './_blog-source-verifier.js';
 import { SEARCH_LIMITS } from './_blog-sources.js';
+import { buildInfographicPlan } from './_blog-infographic-plan.js';
 import { exhaustionReason, normalizeSearch, recordAttempt, reserveBudget, runSelectionPulse, syncSearchFromBudget } from './_blog-candidates.js';
 import { reviewArticleSemantically, vetReviewIsValid } from './_blog-vet-review.js';
 
@@ -593,6 +594,13 @@ export async function runEditorialGeneration(admin, { origin = 'scheduled', gene
         // el borrador queda con la infografia pendiente y no es publicable hasta vincular una composicion aprobada.
         payload.infographic_url = '';
         payload.infographic_validation = { valid: false, pending: true, content_hash: visualHash, reason: 'visual_engine_pending' };
+        try {
+          payload.infographic_plan = await buildInfographicPlan(payload, { requestJson });
+        } catch (planError) {
+          // El plan es una ayuda para Admin: si falla, el borrador igual se crea y el plan se pide de nuevo desde Admin.
+          payload.infographic_plan = { version: 1, status: 'failed', created_at: new Date().toISOString(),
+            error: String(planError.message || 'No se pudo planificar la infografia').replace(/(?:sk-|eyJ)[\w.-]+/g, '[redactado]').slice(0, 300) };
+        }
       }
       // finish_blog_generation lee el payload guardado (y el guardado libera la reserva): el snapshot debe persistirse en esta etapa.
       payload.validation_snapshot = validationSnapshotOf(payload);
