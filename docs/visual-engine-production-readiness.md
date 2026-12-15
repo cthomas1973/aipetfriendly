@@ -84,6 +84,31 @@ histórico (algunas describen el estado del 9 de diciembre).
   humana, 6 borradores); publicación del blog (acción manual en Admin; ninguna realizada); programación o
   publicación social (ninguna; sin posts en cola).
 
+### Flujo automático de infografías (14–15/12)
+
+- **Migración 079** (aplicada con `supabase db query --remote --yes -f`): `finish_blog_generation` acepta
+  `infographic_validation.pending`. El pipeline ya no dibuja el gráfico genérico: el borrador queda con
+  «infografía pendiente» y no se puede publicar (la guarda de 077 exige `infographic_url` o `valid = true`).
+- **Plan visual por borrador** (`api/cron/_blog-infographic-plan.js`): cada borrador nuevo guarda en
+  `editorial_metadata.infographic_plan` los pasos, las escenas y los elementos de la biblioteca a reutilizar
+  (`visual-engine/library-index.mjs`). Los textos se validan contra el diseño real (`layoutText`) con un
+  reintento; si falla, el plan queda `failed` sin bloquear el borrador. Se ve en Admin (solo lectura).
+- **Producción de la infografía** (manual, con autorización por créditos): `scripts/generate-from-plan.mjs`
+  (`--preflight` sin costo, `--generate` una llamada por escena sin reintentos, `--recover` sin red),
+  aprobación visual y licencia por escena, `scripts/compose-from-plan.mjs` (layout `steps-with-scenes`),
+  aprobación completa en `/infographics` e importación con `scripts/import-infographic-remote.mjs`. La
+  vinculación al artículo la hace el administrador en Admin.
+- **Originales sobre 3.225.000 bytes:** el importador los sube como PNG sin pérdida con los mismos píxeles y
+  registra `importDerivative` y `localOriginalSha256` en la procedencia; el original local no se modifica.
+- **Casos cerrados:** transportador para gato (`infographic-transportador-gato@1.0.0`) y «Qué hacer si
+  perdiste a tu perro» (`infographic-perdiste-perro@1.0.0`, 3 escenas × H/V); ambos publicados con su
+  infografía aprobada por el administrador.
+- **Reel de blog:** el generador de reels admite artículos del blog, con portada o infografía a elección.
+- **Rendimiento:** el panel Admin carga bajo demanda y el precache del service worker bajó de ~13,6 a ~1,5 MB.
+- **Pendientes:** aplicar con revisión humana los textos corregidos de 4 artículos, revisar `AI_IMAGE_MODEL`,
+  migración que no penalice candidatos por fallos de infraestructura, comprimir `public/landing/`, y que la
+  generación de escenas pueda lanzarse desde Admin (hoy es por script).
+
 ### Estado previo (migraciones)
 
 
