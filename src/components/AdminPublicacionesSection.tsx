@@ -4,8 +4,10 @@ import {
   cancelAdminSocialPost,
   createAdminSocialPost,
   deleteAdminSocialPost,
+  fetchAdminBlogPosts,
   fetchAdminSocialPosts,
   fetchPublishedInfographics,
+  generateBlogSocialReel,
   generateGuideSocialReel,
   generateSocialPostVideo,
   regenerateBlogPostImage,
@@ -13,7 +15,7 @@ import {
   updateAdminSocialPost,
   uploadAdminSocialMedia,
 } from '../lib/supabase';
-import type { PublishedInfographic, SocialPost, SocialPostPlatform, SocialPostTargetStatus } from '../types';
+import type { BlogPost, PublishedInfographic, SocialPost, SocialPostPlatform, SocialPostTargetStatus } from '../types';
 
 // Etapa 1: Facebook, Instagram y YouTube se publican de verdad via el cron
 // publish-social-posts (Edge Function + GitHub Actions cada 15min) cuando
@@ -109,6 +111,12 @@ export function AdminPublicacionesSection() {
   const [guideOptions, setGuideOptions] = useState<{ slug: string; title: string }[]>([]);
   const [selectedGuideSlug, setSelectedGuideSlug] = useState('');
   const [generatingGuideReel, setGeneratingGuideReel] = useState(false);
+  const [reelSource, setReelSource] = useState<'guide' | 'blog'>('guide');
+  const [blogOptions, setBlogOptions] = useState<BlogPost[]>([]);
+  const [blogOptionsLoaded, setBlogOptionsLoaded] = useState(false);
+  const [selectedBlogId, setSelectedBlogId] = useState('');
+  const [reelImage, setReelImage] = useState<'cover' | 'infographic'>('cover');
+  const [generatingBlogReel, setGeneratingBlogReel] = useState(false);
   const [regenSpecies, setRegenSpecies] = useState<'perro' | 'gato' | ''>('');
   const [regenInstructions, setRegenInstructions] = useState('');
   const [regeneratingImage, setRegeneratingImage] = useState(false);
@@ -152,6 +160,42 @@ export function AdminPublicacionesSection() {
       })
       .catch(() => setGuideOptions([]));
   }, []);
+
+  // Los artículos publicados se traen solo cuando el administrador elige generar el reel de un artículo.
+  useEffect(() => {
+    if (reelSource !== 'blog' || blogOptionsLoaded) return;
+    setBlogOptionsLoaded(true);
+    fetchAdminBlogPosts()
+      .then((posts) => setBlogOptions(posts.filter((post) => post.status === 'published')))
+      .catch((ex: unknown) => {
+        setBlogOptionsLoaded(false);
+        setError(ex instanceof Error ? ex.message : 'No se pudieron cargar los artículos.');
+      });
+  }, [reelSource, blogOptionsLoaded]);
+
+  const selectedBlogPost = blogOptions.find((post) => post.id === selectedBlogId);
+  const selectedHasInfographic = Boolean(selectedBlogPost?.editorialMetadata?.infographic_url);
+  const effectiveReelImage = reelImage === 'infographic' && !selectedHasInfographic ? 'cover' : reelImage;
+
+  const handleGenerateBlogReel = async () => {
+    if (!selectedBlogPost) {
+      setError('Elegí un artículo primero.');
+      return;
+    }
+    setError(null);
+    setMsg(null);
+    setGeneratingBlogReel(true);
+    try {
+      const { hasAudio } = await generateBlogSocialReel({ postId: selectedBlogPost.id, image: effectiveReelImage });
+      const label = effectiveReelImage === 'infographic' ? 'su infografía' : 'su portada';
+      setMsg(`Reel del artículo generado con ${label}${hasAudio ? ', voz en off y subtítulos' : ' (video mudo: falló el audio o los subtítulos)'}. Quedó como borrador para revisar.`);
+      await load();
+    } catch (ex) {
+      setError(ex instanceof Error ? ex.message : 'No se pudo generar el reel del artículo.');
+    } finally {
+      setGeneratingBlogReel(false);
+    }
+  };
 
   const handleGenerateGuideReel = async () => {
     if (!selectedGuideSlug) {
@@ -467,30 +511,84 @@ export function AdminPublicacionesSection() {
       {error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
       {msg && <p className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-600">{msg}</p>}
 
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 p-4">
-        <Sparkles size={16} className="shrink-0 text-emerald-500" />
-        <p className="mr-2 text-sm font-semibold text-slate-700">Generar reel para una guia:</p>
-        <select
-          value={selectedGuideSlug}
-          onChange={(e) => setSelectedGuideSlug(e.target.value)}
-          className="min-w-[220px] flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700"
-        >
-          <option value="">Elegi una guia...</option>
-          {guideOptions.map((g) => (
-            <option key={g.slug} value={g.slug}>
-              {g.title}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          onClick={handleGenerateGuideReel}
-          disabled={generatingGuideReel || !selectedGuideSlug}
-          className="flex items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
-        >
-          {generatingGuideReel ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-          {generatingGuideReel ? 'Generando...' : 'Generar reel'}
-        </button>
+      <div className="space-y-3 rounded-2xl border border-slate-200 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Sparkles size={16} className="shrink-0 text-emerald-500" />
+          <p className="mr-2 text-sm font-semibold text-slate-700">Generar reel para:</p>
+          <div role="group" aria-label="Origen del reel" className="flex gap-2">
+            {([['guide', 'Una guía'], ['blog', 'Un artículo del blog']] as const).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={reelSource === value} onClick={() => setReelSource(value)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${reelSource === value ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-600'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {reelSource === 'guide' ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedGuideSlug}
+              onChange={(e) => setSelectedGuideSlug(e.target.value)}
+              aria-label="Guía para el reel"
+              className="min-w-[220px] flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700"
+            >
+              <option value="">Elegi una guia...</option>
+              {guideOptions.map((g) => (
+                <option key={g.slug} value={g.slug}>
+                  {g.title}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleGenerateGuideReel}
+              disabled={generatingGuideReel || !selectedGuideSlug}
+              className="flex items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+            >
+              {generatingGuideReel ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+              {generatingGuideReel ? 'Generando...' : 'Generar reel'}
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedBlogId}
+                onChange={(e) => setSelectedBlogId(e.target.value)}
+                aria-label="Artículo para el reel"
+                className="min-w-[220px] flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700"
+              >
+                <option value="">Elegí un artículo publicado...</option>
+                {blogOptions.map((post) => (
+                  <option key={post.id} value={post.id}>{post.title}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={handleGenerateBlogReel}
+                disabled={generatingBlogReel || !selectedBlogPost}
+                className="flex items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+              >
+                {generatingBlogReel ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                {generatingBlogReel ? 'Generando...' : 'Generar reel'}
+              </button>
+            </div>
+            <fieldset className="flex flex-wrap items-center gap-4 text-sm text-slate-700">
+              <legend className="sr-only">Imagen del reel</legend>
+              <span className="font-semibold">Imagen del reel:</span>
+              <label className="flex items-center gap-1.5">
+                <input type="radio" name="reel-image" checked={effectiveReelImage === 'cover'} onChange={() => setReelImage('cover')} />
+                Portada
+              </label>
+              <label className={`flex items-center gap-1.5 ${selectedBlogPost && !selectedHasInfographic ? 'opacity-50' : ''}`}>
+                <input type="radio" name="reel-image" checked={effectiveReelImage === 'infographic'} disabled={Boolean(selectedBlogPost) && !selectedHasInfographic}
+                  onChange={() => setReelImage('infographic')} />
+                Infografía
+              </label>
+              {selectedBlogPost && !selectedHasInfographic && <span className="text-xs text-amber-700">Este artículo no tiene infografía.</span>}
+            </fieldset>
+          </div>
+        )}
       </div>
 
       {showForm && (

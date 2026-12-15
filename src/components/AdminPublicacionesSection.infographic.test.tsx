@@ -3,13 +3,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
-  posts: vi.fn(), list: vi.fn(), schedule: vi.fn(), upload: vi.fn(), create: vi.fn(),
+  posts: vi.fn(), list: vi.fn(), schedule: vi.fn(), upload: vi.fn(), create: vi.fn(), blogPosts: vi.fn(), blogReel: vi.fn(), guideReel: vi.fn(),
 }));
 vi.mock('../lib/supabase', () => ({
   fetchAdminSocialPosts: api.posts, fetchPublishedInfographics: api.list, scheduleInfographicSocial: api.schedule,
   uploadAdminSocialMedia: api.upload, createAdminSocialPost: api.create,
-  cancelAdminSocialPost: vi.fn(), deleteAdminSocialPost: vi.fn(), generateGuideSocialReel: vi.fn(),
+  cancelAdminSocialPost: vi.fn(), deleteAdminSocialPost: vi.fn(), generateGuideSocialReel: api.guideReel,
   generateSocialPostVideo: vi.fn(), regenerateBlogPostImage: vi.fn(), updateAdminSocialPost: vi.fn(),
+  fetchAdminBlogPosts: api.blogPosts, generateBlogSocialReel: api.blogReel,
 }));
 import { AdminPublicacionesSection } from './AdminPublicacionesSection';
 
@@ -65,5 +66,43 @@ describe('seleccion social de infografias', () => {
     expect(api.schedule.mock.calls[0][0]).not.toHaveProperty('scheduledAt');
     expect(api.upload).not.toHaveBeenCalled();
     expect(api.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('reel de un articulo del blog', () => {
+  const post = (id: string, title: string, infographic: string | undefined) => ({ id, title, slug: id, content: 'x', status: 'published', createdAt: '2026-10-27T18:00:00Z', estimatedReadingTime: 3,
+    editorialMetadata: infographic ? { infographic_url: infographic } : {} });
+
+  it('no trae los artículos hasta elegir esa opción y permite elegir portada o infografía', async () => {
+    api.blogPosts.mockResolvedValue([post('a', 'Con infografía', 'https://www.aipetfriendly.ar/api/infographic?id=x'), post('b', 'Solo portada', undefined),
+      { ...post('c', 'Borrador', undefined), status: 'draft' }]);
+    api.blogReel.mockResolvedValue({ socialPostId: 'social', hasAudio: true });
+    render(<AdminPublicacionesSection />);
+    await waitFor(() => expect(api.posts).toHaveBeenCalled());
+    expect(api.blogPosts).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Un artículo del blog' }));
+    await screen.findByRole('option', { name: 'Con infografía' });
+    expect(screen.queryByRole('option', { name: 'Borrador' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Artículo para el reel'), { target: { value: 'a' } });
+    expect((screen.getByLabelText('Portada') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByLabelText('Infografía'));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Generar reel' })[0]);
+    await waitFor(() => expect(api.blogReel).toHaveBeenCalledWith({ postId: 'a', image: 'infographic' }));
+    expect(await screen.findByText(/Reel del artículo generado con su infografía, voz en off y subtítulos/)).toBeTruthy();
+    expect(api.guideReel).not.toHaveBeenCalled();
+  });
+
+  it('deshabilita la infografía en un artículo que no la tiene y usa la portada, sin reemplazarla en silencio', async () => {
+    api.blogPosts.mockResolvedValue([post('b', 'Solo portada', undefined)]);
+    api.blogReel.mockResolvedValue({ socialPostId: 'social', hasAudio: false });
+    render(<AdminPublicacionesSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'Un artículo del blog' }));
+    await screen.findByRole('option', { name: 'Solo portada' });
+    fireEvent.change(screen.getByLabelText('Artículo para el reel'), { target: { value: 'b' } });
+    expect((screen.getByLabelText('Infografía') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText('Este artículo no tiene infografía.')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Generar reel' })[0]);
+    await waitFor(() => expect(api.blogReel).toHaveBeenCalledWith({ postId: 'b', image: 'cover' }));
+    expect(await screen.findByText(/su portada \(video mudo/)).toBeTruthy();
   });
 });

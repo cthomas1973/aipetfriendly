@@ -3031,6 +3031,31 @@ export async function generateGuideSocialReel(slug: string): Promise<{ socialPos
   return { socialPostId: body.socialPostId, hasAudio: Boolean(body.hasAudio) };
 }
 
+// Igual que el reel de una guia, pero para un articulo publicado del blog, con su portada o su infografia a eleccion.
+export async function generateBlogSocialReel(input: {
+  postId: string;
+  image: 'cover' | 'infographic';
+}): Promise<{ socialPostId: string; hasAudio: boolean }> {
+  const token = await getAuthTokenOrThrow();
+
+  const response = await fetch('/api/admin/generate-guide-reel', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ type: 'blog', postId: input.postId, image: input.image }),
+  });
+
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = typeof body?.error === 'string' ? body.error : '';
+    throw new Error(detail || 'No se pudo generar el reel del artículo.');
+  }
+
+  return { socialPostId: body.socialPostId, hasAudio: Boolean(body.hasAudio) };
+}
+
 // Regenera la imagen (IA) de un post de blog ya creado, por si quedo con la
 // especie equivocada o el admin quiere ajustarla antes de programar la
 // publicacion (ver AdminPublicacionesSection). Borra y recrea el borrador en
