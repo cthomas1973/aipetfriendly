@@ -70,9 +70,15 @@ export function planElements(draft, species) {
 }
 
 // Plan visual propuesto para un articulo: no genera imagenes ni consume creditos de imagen.
+// Si el modelo se pasa de los largos que admite el diseno, se le devuelven los problemas concretos y se reintenta una vez.
 export async function buildInfographicPlan(article, { requestJson, now = () => new Date() } = {}) {
-  const raw = await requestJson(infographicPlanPrompt(article));
-  const { draft, issues } = validateInfographicDraft(raw);
+  const prompt = infographicPlanPrompt(article);
+  let { draft, issues } = validateInfographicDraft(await requestJson(prompt));
+  if (issues.length) {
+    ({ draft, issues } = validateInfographicDraft(await requestJson([prompt,
+      `Tu respuesta anterior tuvo estos problemas: ${issues.join('; ')}.`,
+      'Corregilos respetando estrictamente los largos máximos (heading hasta 26 caracteres y detail hasta 34, contando espacios): usá frases más cortas. Respondé de nuevo el JSON completo.'].join('\n'))));
+  }
   if (issues.length) throw new Error(`Plan visual invalido: ${issues.join('; ')}`);
   const { steps, reused, missing } = planElements(draft, article.species);
   return {

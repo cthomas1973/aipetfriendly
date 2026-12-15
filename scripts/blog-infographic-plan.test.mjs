@@ -40,6 +40,22 @@ describe('plan visual de la infografia', () => {
     expect(steps[0].scene.references.some((ref) => ref.id.startsWith('char-'))).toBe(false);
   });
 
+  it('reintenta una vez devolviéndole al modelo los problemas y acepta la corrección', async () => {
+    const prompts = [];
+    const tooLong = draft({ steps: [draft().steps[0], { ...draft().steps[1], heading: 'Un título demasiado largo para el paso', detail: 'x'.repeat(70) }, draft().steps[2]] });
+    const plan = await buildInfographicPlan(article, { requestJson: async (prompt) => { prompts.push(prompt); return prompts.length === 1 ? tooLong : draft(); } });
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toContain('paso 2: titulo fuera de rango');
+    expect(prompts[1]).toContain('heading hasta 26 caracteres');
+    expect(plan.status).toBe('proposed');
+  });
+
+  it('si el reintento también falla, no inventa un plan y lo informa', async () => {
+    const calls = [];
+    await expect(buildInfographicPlan(article, { requestJson: async () => { calls.push(1); return draft({ title: 'Corto' }); } })).rejects.toThrow('Plan visual invalido');
+    expect(calls).toHaveLength(2);
+  });
+
   it('rechaza planes con otra cantidad de pasos, textos fuera de rango o escenas repetidas', async () => {
     const bad = [draft({ steps: draft().steps.slice(0, 2) }), draft({ title: 'Corto' }),
       draft({ steps: draft().steps.map((step) => ({ ...step, scene: { ...step.scene, key: 'igual' } })) }),
