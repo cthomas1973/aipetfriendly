@@ -123,9 +123,11 @@ export async function generateMissingBatchScenes({ execute = false, env = proces
   return results;
 }
 
-export async function recoverReceivedBatchScenes() {
+export async function recoverReceivedBatchScenes({ batch = lote5, only } = {}) {
+  const { articles, scenes: missingScenes, id: BATCH_ID } = batch;
   const results = [];
   for (const scene of missingScenes) {
+    if (only && !only.includes(scene.id)) continue;
     const catalog = await loadMasterCatalog();
     const current = catalog.resources.find((r) => r.id === scene.id);
     if (current?.source) { results.push({ id: scene.id, state: 'existing' }); continue; }
@@ -187,9 +189,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   if (!['--preflight', '--generate', '--recover'].includes(mode)) throw new Error('Uso: node scripts\\generate-infographic-batch.mjs --preflight|--generate|--recover [modulo-del-lote]');
   const env = { ...loadEnv('development', process.cwd(), ['AI_', 'BLOG_IMAGE_MODEL']), ...process.env };
   const batchModule = process.argv[3];
-  if (batchModule && mode === '--recover') throw new Error('--recover solo aplica al lote original');
   const batch = batchModule ? (await import(pathToFileURL(path.resolve(batchModule)).href)).batch : lote5;
-  const results = mode === '--recover' ? await recoverReceivedBatchScenes() : await generateMissingBatchScenes({ execute: mode === '--generate', env, batch });
+  const results = mode === '--recover' ? await recoverReceivedBatchScenes({ batch }) : await generateMissingBatchScenes({ execute: mode === '--generate', env, batch });
   console.log(JSON.stringify({ batch: batch.id, results }, null, 2));
   if (results.some((r) => r.state === 'failed' || r.state === 'already-attempted')) process.exitCode = 1;
 }

@@ -137,7 +137,7 @@ export async function generateMasterScene(input, options = {}) {
         const data = await response.json();
         const encoded = data.data?.[0]?.b64_json;
         if (data.data?.length !== 1 || typeof encoded !== 'string' || encoded.length > 60000000
-          || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
+          || encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) {
           throw new Error('El proveedor no devolvió una imagen válida; no se reintentó');
         }
         const bytes = Buffer.from(encoded, 'base64');

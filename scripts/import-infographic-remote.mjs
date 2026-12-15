@@ -2,6 +2,7 @@
 // composicion y su aprobacion. NO la asocia al articulo ni publica nada.
 // Uso: SUPABASE_SERVICE_ROLE_KEY=... node scripts/import-infographic-remote.mjs <plan|import> <modulo-del-lote> <infographicId> <version>
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import sharp from 'sharp';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -48,16 +49,26 @@ const visit = (ref) => {
 for (const ref of record.resources) visit(ref);
 
 const problems = [];
-const nodes = ordered.map((r) => {
+const nodes = [];
+for (const r of ordered) {
   const bytes = readFileSync(path.join(MASTER_DIRECTORY, r.source.file));
   const visual = [...r.approval.history].reverse().find((e) => e.type === 'visual' && e.fingerprint === r.fingerprint);
   const license = [...r.approval.history].reverse().find((e) => e.type === 'license' && e.fingerprint === r.fingerprint);
   if (sha256(bytes) !== r.source.sha256) problems.push(`SHA distinto: ${r.id}`);
-  if (bytes.length > LIMIT) problems.push(`Excede ${LIMIT} bytes: ${r.id}@${r.version} (${bytes.length})`);
+  // Un original que no cabe en el limite de carga se importa como PNG sin perdida con los mismos pixeles; el original local no se toca.
+  let upload = bytes;
+  let derivative = null;
+  if (bytes.length > LIMIT) {
+    const dimensions = await sharp(bytes).metadata();
+    const created = await createPublicationDerivative(bytes, { format: dimensions.width > dimensions.height ? 'horizontal' : 'vertical', delivery: 'import' });
+    upload = created.bytes;
+    derivative = created.evidence;
+  }
+  if (upload.length > LIMIT) problems.push(`Excede ${LIMIT} bytes: ${r.id}@${r.version} (${upload.length})`);
   if (visual?.state !== 'approved') problems.push(`Visual no aprobada: ${r.id}`);
   if (license?.state !== 'verified') problems.push(`Licencia no verificada: ${r.id}`);
-  return { r, bytes, visual, license };
-});
+  nodes.push({ r, bytes: upload, remoteSha: sha256(upload), derivative, visual, license });
+}
 const files = {};
 for (const format of ['horizontal', 'vertical']) {
   const original = readFileSync(path.join(MASTER_DIRECTORY, 'infographics', record.id, record.version, record.formats[format].file));
@@ -99,8 +110,9 @@ const register = [];
 for (const n of nodes) {
   if (await remoteResource(n.r)) continue;
   const { generationRecord, ...source } = n.r.source;
-  const provenance = { importedFrom: 'local-master-catalog', importedAt: new Date().toISOString(), source, standard: n.r.standard ?? null };
-  register.push(`select public.admin_register_visual_master_version(${b64(n.r.id)}, ${b64(n.r.version)}, ${b64(n.r.name)}, ${b64(n.r.familyId)}, '${n.r.source.sha256}', '${n.r.fingerprint}', ${b64(JSON.stringify(provenance))}::jsonb);`);
+  const provenance = { importedFrom: 'local-master-catalog', importedAt: new Date().toISOString(), source, standard: n.r.standard ?? null,
+    ...(n.derivative ? { importDerivative: n.derivative, localOriginalSha256: n.r.source.sha256 } : {}) };
+  register.push(`select public.admin_register_visual_master_version(${b64(n.r.id)}, ${b64(n.r.version)}, ${b64(n.r.name)}, ${b64(n.r.familyId)}, '${n.remoteSha}', '${n.r.fingerprint}', ${b64(JSON.stringify(provenance))}::jsonb);`);
 }
 if (register.length) { adminSql(register); log('Versiones registradas:', register.length); }
 

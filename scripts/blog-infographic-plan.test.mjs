@@ -45,8 +45,9 @@ describe('plan visual de la infografia', () => {
     const tooLong = draft({ steps: [draft().steps[0], { ...draft().steps[1], heading: 'Un título demasiado largo para el paso', detail: 'x'.repeat(70) }, draft().steps[2]] });
     const plan = await buildInfographicPlan(article, { requestJson: async (prompt) => { prompts.push(prompt); return prompts.length === 1 ? tooLong : draft(); } });
     expect(prompts).toHaveLength(2);
-    expect(prompts[1]).toContain('paso 2: titulo fuera de rango');
-    expect(prompts[1]).toContain('heading hasta 26 caracteres');
+    expect(prompts[1]).toContain('paso 2: titulo no entra en la tarjeta');
+    expect(prompts[1]).toContain('maximo 2 lineas');
+    expect(prompts[1]).toContain('frases más cortas');
     expect(plan.status).toBe('proposed');
   });
 
