@@ -863,7 +863,11 @@ export interface InfographicProductionComposition {
 
 export interface InfographicProductionState {
   blogPostId: string;
-  plan: { title: string; subtitle: string | null; steps: { key: string; heading: string; detail: string; action: string }[] };
+  needsPlan: boolean;
+  planError: string | null;
+  hasPreviousInfographic: boolean;
+  canReplacePlan?: boolean;
+  plan: { title: string; subtitle: string | null; steps: { key: string; heading: string; detail: string; action: string }[] } | null;
   scenes: InfographicProductionScene[];
   missingReferences: string[];
   pendingImages: number;

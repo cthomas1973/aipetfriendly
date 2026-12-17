@@ -1,4 +1,4 @@
-import { PGlite } from '@electric-sql/pglite';
+﻿import { PGlite } from '@electric-sql/pglite';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
@@ -6,7 +6,7 @@ import { sha256 } from '../visual-engine/catalog.mjs';
 import { planToBatch } from '../visual-engine/plan-to-batch.mjs';
 import { planElements, validateInfographicDraft } from '../api/cron/_blog-infographic-plan.js';
 import { uploadInfographicOriginal, bindInfographicResourceOriginal } from '../api/admin/_infographic-service.js';
-import { composeInfographic, generateScene, getProductionState, previewComposition, previewScene, reviewScene } from '../api/admin/_infographic-production.js';
+import { composeInfographic, generateScene, getProductionState, preparePlan, previewComposition, previewScene, reviewScene } from '../api/admin/_infographic-production.js';
 
 const sql = async (name) => readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8');
 const admin = '73000000-0000-4000-8000-000000000001';
@@ -76,6 +76,7 @@ describe('producción de infografías desde Admin', () => {
       await db.exec(await sql('077_visual_master_publication_guard.sql'));
       await db.exec(await sql('078_visual_infographic_inactive_drafts.sql'));
       await db.exec(await sql('080_visual_scene_attempts.sql'));
+      await db.exec(await sql('081_blog_infographic_plan_on_demand.sql'));
       await db.query('insert into public.blog_posts values ($1,$2,$3::jsonb,$4,$5)',
         [postId, 'draft', JSON.stringify({ editorial_version: 'editorial-v2', infographic_plan: plan, content: 'Texto', title: 'Qué hacer si perdiste a tu perro' }),
           'Qué hacer si perdiste a tu perro', 'Texto del artículo']);
@@ -168,6 +169,32 @@ describe('producción de infografías desde Admin', () => {
       const article = await db.query('select editorial_metadata, status from public.blog_posts where id = $1', [postId]);
       expect(article.rows[0].status).toBe('draft');
       expect(article.rows[0].editorial_metadata.visual_infographic).toBeUndefined();
+
+      // Borrador sin plan (anterior al plan visual o con plan fallido): el plan se prepara a pedido, sin imágenes.
+      const bareId = '74000000-0000-4000-8000-000000000004';
+      await db.exec('reset role');
+      await db.query('insert into public.blog_posts values ($1,$2,$3::jsonb,$4,$5)', [bareId, 'draft',
+        JSON.stringify({ editorial_version: 'editorial-v2', infographic_url: 'https://example.test/vieja.png', infographic_validation: { valid: true },
+          infographic_plan: { status: 'failed', error: 'Plan visual invalido: paso 2' }, species: 'dog' }), 'Otro artículo', 'Texto del otro artículo']);
+      let bare = await getProductionState(service, admin, { blogPostId: bareId });
+      expect(bare).toMatchObject({ needsPlan: true, planError: 'Plan visual invalido: paso 2', hasPreviousInfographic: true, plan: null, canGenerate: false, scenes: [] });
+      const badRaw = { ...raw, steps: raw.steps.map((step) => ({ ...step, heading: 'Intercambiando olores' })) };
+      const calls = [];
+      await expect(preparePlan(service, admin, { blogPostId: bareId }, { requestJson: async (prompt) => { calls.push(prompt); return badRaw; } })).rejects.toThrow('Plan visual invalido');
+      expect(calls).toHaveLength(3);
+      bare = await getProductionState(service, admin, { blogPostId: bareId });
+      expect(bare.needsPlan).toBe(true);
+      await expect(preparePlan(service, outsider, { blogPostId: bareId }, { requestJson: async () => raw })).rejects.toThrow();
+      expect(await preparePlan(service, admin, { blogPostId: bareId }, { requestJson: async () => raw })).toEqual({ steps: 3, missingElements: 0 });
+      bare = await getProductionState(service, admin, { blogPostId: bareId });
+      expect(bare).toMatchObject({ needsPlan: false, canReplacePlan: true, pendingImages: 6, canGenerate: true });
+      await db.exec('reset role');
+      const untouched = await db.query('select content, title, editorial_metadata->>\'infographic_url\' as url, editorial_metadata->\'infographic_validation\' as validation from public.blog_posts where id = $1', [bareId]);
+      expect(untouched.rows[0]).toMatchObject({ content: 'Texto del otro artículo', title: 'Otro artículo', url: 'https://example.test/vieja.png', validation: { valid: true } });
+      // Con una escena ya generada el plan deja de poder reemplazarse.
+      await generateScene(service, user, admin, { blogPostId: bareId, sceneKey: 'actua-rapido', format: 'horizontal', confirmCredits: true }, { env, fetcher: provider(counter) });
+      await expect(preparePlan(service, admin, { blogPostId: bareId }, { requestJson: async () => raw })).rejects.toThrow('el plan no se reemplaza');
+      expect((await getProductionState(service, admin, { blogPostId: bareId })).canReplacePlan).toBe(false);
     } finally { await db.close(); }
   }, 120_000);
 });

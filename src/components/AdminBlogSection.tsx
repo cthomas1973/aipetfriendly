@@ -340,7 +340,7 @@ export function AdminBlogSection() {
             {!row.editorialMetadata.visual_infographic && (
               <InfographicPlanPanel plan={row.editorialMetadata.infographic_plan} pending={row.editorialMetadata.infographic_validation?.pending === true} />
             )}
-            {!row.editorialMetadata.visual_infographic && row.editorialMetadata.infographic_plan?.status === 'proposed' && (
+            {!row.editorialMetadata.visual_infographic && row.editorialMetadata.editorial_version === 'editorial-v2' && (
               <InfographicProductionPanel key={row.id} blogPostId={row.id} />
             )}
           </div>

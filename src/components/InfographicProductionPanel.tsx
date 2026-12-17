@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import {
-  composeInfographic, fetchInfographicProduction, generateInfographicScene, previewInfographicComposition,
+  composeInfographic, fetchInfographicProduction, generateInfographicScene, prepareInfographicPlan, previewInfographicComposition,
   previewInfographicScene, reviewInfographicComposition, reviewInfographicScene,
 } from '../lib/supabase';
 import type { InfographicPreviewFormat, InfographicProductionScene, InfographicProductionState } from '../types';
@@ -86,6 +86,9 @@ export function InfographicProductionPanel({ blogPostId }: { blogPostId: string 
       'Licencia verificada.');
   };
 
+  const preparePlan = () => run('Preparando el plan visual…', () => prepareInfographicPlan(blogPostId),
+    'Plan visual listo. Revisalo y generá las escenas cuando quieras.');
+
   const compose = () => run('Componiendo infografía…', async () => { await composeInfographic(blogPostId); },
     'Infografía compuesta. Revisala en ambos formatos antes de aprobarla.');
 
@@ -134,6 +137,22 @@ export function InfographicProductionPanel({ blogPostId }: { blogPostId: string 
       {error && <p role="alert" className="rounded-lg bg-red-50 p-2 text-red-800">{error}</p>}
       {message && <p role="status" className="rounded-lg bg-emerald-50 p-2 text-emerald-900">{message}</p>}
       {!state ? (!busy && !error && <p>Cargando…</p>) : (<>
+        {state.hasPreviousInfographic && (
+          <p className="rounded-lg bg-amber-50 p-2 text-amber-900">Este borrador tiene la infografía anterior (gráfico genérico). Al vincular una composición aprobada del Visual Engine la reemplaza.</p>
+        )}
+        {(state.needsPlan || state.canReplacePlan) && (
+          <div className="space-y-2 rounded-lg bg-slate-50 p-3">
+            <p className="font-semibold text-slate-900">{state.needsPlan ? '1. Preparar el plan visual' : 'Plan visual'}</p>
+            {state.needsPlan
+              ? <p>Este borrador todavía no tiene un plan visual{state.planError ? ` válido (${state.planError})` : ''}. El plan define los 3 pasos, sus escenas y los elementos de la biblioteca que se reutilizan. No genera imágenes ni consume créditos de imagen.</p>
+              : <p className="text-xs text-slate-600">Si el plan no te convence, podés pedir uno nuevo mientras no se haya generado ninguna escena.</p>}
+            <button type="button" disabled={busy !== null} onClick={() => void preparePlan()}
+              className={state.needsPlan ? 'rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white disabled:opacity-50' : 'rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold disabled:opacity-50'}>
+              {state.needsPlan ? (state.planError ? 'Volver a preparar el plan' : 'Preparar plan visual') : 'Preparar un plan nuevo'}
+            </button>
+          </div>
+        )}
+        {state.plan && (<>
         {state.missingReferences.length > 0 && (
           <p role="alert" className="rounded-lg bg-amber-50 p-2 text-amber-900">Faltan elementos base aprobados en producción: {state.missingReferences.join(', ')}. No se pueden generar escenas hasta importarlos.</p>
         )}
@@ -244,6 +263,7 @@ export function InfographicProductionPanel({ blogPostId }: { blogPostId: string 
         {approvedComposition && !pendingComposition && (
           <p role="status" className="rounded-lg bg-emerald-50 p-2 text-emerald-900">La composición {approvedComposition.version} está aprobada. Para vincularla al artículo usá «Elegir infografía aprobada» más abajo.</p>
         )}
+        </>)}
       </>)}
     </section>
   );

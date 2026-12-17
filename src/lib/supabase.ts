@@ -2876,10 +2876,14 @@ export async function previewAssociatedBlogInfographic(
 
 export async function fetchInfographicProduction(blogPostId: string): Promise<InfographicProductionState> {
   const result = await infographicAdminRequest('production-state', { blogPostId });
-  if (!Array.isArray(result.scenes) || !Array.isArray(result.compositions) || !result.plan || typeof result.canCompose !== 'boolean') {
+  if (!Array.isArray(result.scenes) || !Array.isArray(result.compositions) || typeof result.needsPlan !== 'boolean' || typeof result.canCompose !== 'boolean') {
     throw new Error('Estado de producción inválido.');
   }
   return result as unknown as InfographicProductionState;
+}
+
+export async function prepareInfographicPlan(blogPostId: string): Promise<void> {
+  await infographicAdminRequest('production-prepare-plan', { blogPostId });
 }
 
 export async function generateInfographicScene(input: {

@@ -6,6 +6,7 @@ import type { InfographicProductionScene, InfographicProductionState } from '../
 const api = vi.hoisted(() => ({
   fetchInfographicProduction: vi.fn(), generateInfographicScene: vi.fn(), previewInfographicScene: vi.fn(),
   reviewInfographicScene: vi.fn(), composeInfographic: vi.fn(), previewInfographicComposition: vi.fn(), reviewInfographicComposition: vi.fn(),
+  prepareInfographicPlan: vi.fn(),
 }));
 vi.mock('../lib/supabase', () => api);
 import { InfographicProductionPanel } from './InfographicProductionPanel';
@@ -17,13 +18,29 @@ const scene = (step: number, format: 'horizontal' | 'vertical', overrides: Parti
   visual: null, license: null, eligible: false, hasOriginal: false, ...overrides,
 });
 const state = (scenes: InfographicProductionScene[], extra: Partial<InfographicProductionState> = {}): InfographicProductionState => ({
-  blogPostId: 'post-1', plan: { title: 'Título', subtitle: null, steps: [0, 1, 2].map((n) => ({ key: `paso-${n}`, heading: `Paso ${n + 1}`, detail: 'Detalle', action: 'Acción' })) },
+  blogPostId: 'post-1', needsPlan: false, planError: null, hasPreviousInfographic: false, canReplacePlan: false,
+  plan: { title: 'Título', subtitle: null, steps: [0, 1, 2].map((n) => ({ key: `paso-${n}`, heading: `Paso ${n + 1}`, detail: 'Detalle', action: 'Acción' })) },
   scenes, missingReferences: [], pendingImages: scenes.filter((item) => !item.attempt).length, canGenerate: true, canCompose: false, compositions: [],
   checks: [{ id: 'scene', label: 'La escena se entiende.' }], ...extra,
 });
 const all = (overrides: Partial<InfographicProductionScene> = {}) => [0, 1, 2].flatMap((n) => (['horizontal', 'vertical'] as const).map((format) => scene(n, format, overrides)));
 
 describe('panel de producción de infografía', () => {
+  it('ofrece preparar el plan a un borrador sin plan, avisa de la infografía anterior y no genera imágenes', async () => {
+    const withoutPlan = { ...state([]), plan: null, needsPlan: true, planError: 'Plan visual invalido: paso 2', hasPreviousInfographic: true };
+    api.fetchInfographicProduction.mockResolvedValueOnce(withoutPlan).mockResolvedValue(state(all()));
+    api.prepareInfographicPlan.mockResolvedValue(undefined);
+    render(<InfographicProductionPanel blogPostId="post-1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir producción' }));
+    expect(await screen.findByText(/infografía anterior/)).toBeTruthy();
+    expect(screen.getByText((_, element) => element?.tagName === 'P' && /No genera imágenes ni consume créditos de imagen/.test(element.textContent ?? ''))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Generar \d+ escenas/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a preparar el plan' }));
+    await waitFor(() => expect(api.prepareInfographicPlan).toHaveBeenCalledWith('post-1'));
+    expect(await screen.findByRole('button', { name: 'Generar 6 escenas' })).toBeTruthy();
+    expect(api.generateInfographicScene).not.toHaveBeenCalled();
+  });
+
   it('no genera hasta que el administrador confirma el gasto y lo hace una escena por vez sin reintentar', async () => {
     api.fetchInfographicProduction.mockResolvedValue(state(all()));
     api.generateInfographicScene.mockResolvedValue(undefined);

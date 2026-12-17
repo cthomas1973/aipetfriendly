@@ -11,6 +11,7 @@ import { createPublicationDerivative } from '../../visual-engine/publication-der
 import { readVerifiedPrivateStorageImage } from '../../visual-engine/private-storage-integrity.mjs';
 import { renderSceneInfographic } from '../../visual-engine/scene-infographic.mjs';
 import { infographicContentHash, loadOfficialLogo } from '../cron/_blog-infographic.js';
+import { buildInfographicPlan } from '../cron/_blog-infographic-plan.js';
 import { bindInfographicResourceOriginal, registerRemoteInfographic, serviceOne, serviceResource, serviceRpc,
   uploadInfographicOriginal } from './_infographic-service.js';
 
@@ -24,13 +25,18 @@ const fail = (message) => { throw new Error(message); };
 const compareVersions = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 const nextMinor = (version) => { const [major, minor] = version.split('.').map(Number); return `${major}.${minor + 1}.0`; };
 
-async function loadDraft(client, blogPostId) {
+async function loadPost(client, blogPostId) {
   if (typeof blogPostId !== 'string' || !UUID.test(blogPostId)) fail('Artículo inválido');
   const { post } = serviceOne(await serviceRpc(client, 'blog_editorial_revision_token', { p_id: blogPostId }), 'Borrador');
   if (!post || post.status !== 'draft') fail('La infografía solo se produce para borradores');
-  const plan = post.editorial_metadata?.infographic_plan;
+  return { post, article: post.editorial_metadata ?? {} };
+}
+
+async function loadDraft(client, blogPostId) {
+  const { post, article } = await loadPost(client, blogPostId);
+  const plan = article.infographic_plan;
   if (plan?.status !== 'proposed' || !Array.isArray(plan.steps)) fail('El borrador no tiene un plan visual listo');
-  return { post, plan, article: post.editorial_metadata };
+  return { post, plan, article };
 }
 
 function buildBatch(post, plan) {
@@ -70,9 +76,18 @@ function uniqueReferences(batch) {
 }
 
 export async function getProductionState(client, actor, input) {
-  const { post, plan } = await loadDraft(client, input?.blogPostId);
+  const { post, article } = await loadPost(client, input?.blogPostId);
+  const base = { blogPostId: post.id, checks: ART_DIRECTION_CHECKS.map((check) => (Array.isArray(check) ? { id: check[0], label: check[1] } : { id: check.id, label: check.label })),
+    hasPreviousInfographic: article.infographic_validation?.valid === true && Boolean(article.infographic_url) && !article.visual_infographic };
+  const stored = article.infographic_plan;
+  if (stored?.status !== 'proposed' || !Array.isArray(stored.steps)) {
+    return { ...base, needsPlan: true, planError: stored?.status === 'failed' ? String(stored.error ?? '').slice(0, 300) : null, plan: null,
+      scenes: [], missingReferences: [], pendingImages: 0, canGenerate: false, canCompose: false, compositions: [] };
+  }
+  const plan = stored;
   const batch = buildBatch(post, plan);
-  const latest = latestBySceneId(await listScenes(client, actor, post.id));
+  const rows = await listScenes(client, actor, post.id);
+  const latest = latestBySceneId(rows);
   const scenes = batch.scenes.map((scene) => {
     const row = latest.get(scene.id);
     return { id: scene.id, key: scene.kind, format: scene.format, step: scene.step, version: row?.version ?? null,
@@ -82,7 +97,7 @@ export async function getProductionState(client, actor, input) {
   const missingReferences = await referenceStatus(client, actor, uniqueReferences(batch));
   const compositions = await serviceRpc(client, 'service_list_visual_article_compositions', { p_actor: actor, p_blog_post_id: post.id });
   return {
-    blogPostId: post.id,
+    ...base, needsPlan: false, planError: null,
     plan: { title: plan.title, subtitle: plan.subtitle ?? null, steps: plan.steps.map((step) => ({
       key: step.scene.key, heading: step.heading, detail: step.detail, action: step.scene.action })) },
     scenes, missingReferences,
@@ -91,8 +106,27 @@ export async function getProductionState(client, actor, input) {
     canCompose: scenes.length > 0 && scenes.every((scene) => scene.eligible),
     compositions: (Array.isArray(compositions) ? compositions : []).map((row) => ({
       id: row.infographic_id, version: row.version, name: row.name, approval: row.approval, eligible: row.eligible })),
-    checks: ART_DIRECTION_CHECKS.map((check) => (Array.isArray(check) ? { id: check[0], label: check[1] } : { id: check.id, label: check.label })),
+    canReplacePlan: rows.length === 0,
   };
+}
+
+// Prepara (o rehace, mientras no haya escenas generadas) el plan visual de un borrador. Usa el modelo de texto:
+// no genera imágenes ni consume créditos de imagen, y no toca el texto ni la infografía vigente del artículo.
+export async function preparePlan(client, actor, input, { requestJson } = {}) {
+  const { post, article } = await loadPost(client, input?.blogPostId);
+  if (article.visual_infographic) fail('El borrador ya tiene una infografía asociada');
+  if (article.editorial_version !== 'editorial-v2') fail('Solo se prepara el plan de borradores editoriales');
+  if ((await listScenes(client, actor, post.id)).length > 0) fail('Ya hay escenas generadas para este borrador: el plan no se reemplaza');
+  const send = requestJson ?? (await import('../cron/_blog-editorial-pipeline.js')).requestEditorialJson;
+  const startedAt = Date.now();
+  // La función tiene 60 s: no se inicia otro intento si ya pasó la mayor parte del tiempo.
+  const request = (prompt) => {
+    if (Date.now() - startedAt > 30_000) throw new Error('Se agotó el tiempo preparando el plan; volvé a intentarlo');
+    return send(prompt, { timeout: 20_000 });
+  };
+  const plan = await buildInfographicPlan({ ...article, title: post.title, content: post.content }, { requestJson: request, attempts: 3 });
+  await serviceRpc(client, 'service_set_blog_infographic_plan', { p_actor: actor, p_blog_post_id: post.id, p_plan: plan });
+  return { steps: plan.steps.length, missingElements: plan.elements.missing.length };
 }
 
 function providerConfig(env) {

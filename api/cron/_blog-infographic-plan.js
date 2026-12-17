@@ -14,7 +14,7 @@ export function infographicPlanPrompt(article) {
     `Especie protagonista: ${article.species || 'mascota doméstica'}.`,
     sections.length ? `Secciones del artículo: ${sections.join(' | ')}.` : '',
     `Texto del artículo (resumido): ${clean(article.content).slice(0, 2500)}`,
-    'Respondé SOLO un JSON con: title (hasta 40 caracteres), subtitle (hasta 48), footer (hasta 22, una frase breve de cierre), y steps: arreglo de 3 objetos con heading (máximo 3 palabras y 22 caracteres, voseo rioplatense), detail (máximo 5 palabras y 30 caracteres, voseo), y scene: {key (slug en minúsculas con guiones), action (40-420 caracteres: qué se ve exactamente, quién hace qué, sin texto ni logos en la imagen), setting (home|office|outdoors|vehicle|clinic|other), needs_person (true si aparece una persona), pet_visible (true solo si la mascota protagonista aparece en la escena; false si el paso ocurre sin ella, por ejemplo cuando está perdida o ausente), objects (arreglo de hasta 4 objetos que aparecen)}.',
+    'Respondé SOLO un JSON con: title (hasta 40 caracteres), subtitle (hasta 48), footer (hasta 22, una frase breve de cierre), y steps: arreglo de 3 objetos con heading (máximo 3 palabras y 22 caracteres, ninguna palabra de más de 12 letras, voseo rioplatense), detail (máximo 5 palabras y 30 caracteres, voseo), y scene: {key (slug en minúsculas con guiones), action (40-420 caracteres: qué se ve exactamente, quién hace qué, sin texto ni logos en la imagen), setting (home|office|outdoors|vehicle|clinic|other), needs_person (true si aparece una persona), pet_visible (true solo si la mascota protagonista aparece en la escena; false si el paso ocurre sin ella, por ejemplo cuando está perdida o ausente), objects (arreglo de hasta 4 objetos que aparecen)}.',
     'Reglas: ideas fieles al artículo y a sus fuentes, nada clínico ni de diagnóstico, escenas cotidianas y seguras, sin marcas comerciales. No inventes datos que el artículo no diga.',
   ].filter(Boolean).join('\n');
 }
@@ -90,13 +90,13 @@ export function planElements(draft, species) {
 
 // Plan visual propuesto para un articulo: no genera imagenes ni consume creditos de imagen.
 // Si el modelo se pasa de los largos que admite el diseno, se le devuelven los problemas concretos y se reintenta una vez.
-export async function buildInfographicPlan(article, { requestJson, now = () => new Date() } = {}) {
+export async function buildInfographicPlan(article, { requestJson, now = () => new Date(), attempts = 2 } = {}) {
   const prompt = infographicPlanPrompt(article);
   let { draft, issues } = validateInfographicDraft(await requestJson(prompt));
-  if (issues.length) {
+  for (let attempt = 1; issues.length && attempt < attempts; attempt += 1) {
     ({ draft, issues } = validateInfographicDraft(await requestJson([prompt,
       `Tu respuesta anterior tuvo estos problemas: ${issues.join('; ')}.`,
-      'Corregilos con frases más cortas: heading de máximo 3 palabras y detail de máximo 5 palabras. Respondé de nuevo el JSON completo.'].join('\n'))));
+      'Corregilos con frases más cortas: heading de máximo 3 palabras y ninguna palabra de más de 12 letras; detail de máximo 5 palabras. Respondé de nuevo el JSON completo.'].join('\n'))));
   }
   if (issues.length) throw new Error(`Plan visual invalido: ${issues.join('; ')}`);
   const { steps, reused, missing } = planElements(draft, article.species);

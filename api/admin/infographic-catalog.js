@@ -5,7 +5,7 @@ import { bindInfographicResourceOriginal, listPublishedInfographics, registerRem
   reviewRemoteInfographic, scheduleInfographicSocialPost, listBlogInfographics, previewBlogInfographic,
   previewAssociatedInfographic, attachBlogInfographic, publishBlogInfographic, uploadInfographicOriginal,
   getBlogInfographicContext } from './_infographic-service.js';
-import { composeInfographic, generateScene, getProductionState, previewComposition, previewScene,
+import { composeInfographic, generateScene, getProductionState, preparePlan, previewComposition, previewScene,
   reviewScene } from './_infographic-production.js';
 
 // La generación de una escena con IA tarda ~25 s; se pide el máximo del plan Hobby.
@@ -60,6 +60,7 @@ export default async function handler(req, res) {
         auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } },
       });
       if (action === 'production-state') return sendJson(res, 200, await getProductionState(admin, user.id, input));
+      if (action === 'production-prepare-plan') return sendJson(res, 200, await preparePlan(admin, user.id, input));
       if (action === 'production-generate-scene') return sendJson(res, 200, await generateScene(admin, userClient, user.id, input));
       if (action === 'production-preview-scene') return sendJson(res, 200, await previewScene(admin, user.id, input));
       if (action === 'production-review-scene') {
