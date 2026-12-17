@@ -24,6 +24,15 @@ export const BASE_SCENES = [
   { id: 'scene-office-default', version: '1.0.0', setting: 'office', role: 'entorno laboral realista con espacio de descanso y circulación libre' },
 ];
 
+// Recorte aprobado de cada referencia; sin entrada se usa la imagen completa.
+const REFERENCE_CROPS = {
+  'char-dog-canelo-adult@1.0.0': { left: 0, top: 0, width: 627, height: 627 },
+};
+
+export function referenceCrop(id, version) {
+  return REFERENCE_CROPS[`${id}@${version}`] ?? null;
+}
+
 export function characterFor(species, stage = 'adult') {
   const candidates = CHARACTERS.filter((entry) => entry.species === species);
   return candidates.find((entry) => (entry.stage || 'adult') === stage) || candidates.find((entry) => !entry.stage) || null;

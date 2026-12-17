@@ -16,8 +16,10 @@ import { uploadInfographicOriginal, bindInfographicResourceOriginal, registerRem
   reviewRemoteInfographic } from '../api/admin/_infographic-service.js';
 
 const [mode, batchModule, infographicId, version] = process.argv.slice(2);
+// Modo --resources: importa solo recursos base (id@version) y sus dependencias, sin composicion.
+const resourceList = infographicId === '--resources' ? process.argv.slice(5) : null;
 if (!['plan', 'import'].includes(mode) || !batchModule || !infographicId || !version) {
-  throw new Error('Uso: node scripts/import-infographic-remote.mjs <plan|import> <modulo-del-lote> <infographicId> <version>');
+  throw new Error('Uso: node scripts/import-infographic-remote.mjs <plan|import> <modulo-del-lote> <infographicId> <version> | <plan|import> <modulo> --resources <id@version>...');
 }
 const LIMIT = 3_225_000;
 const URL_ = 'https://apejkczbthvbxoksmlye.supabase.co';
@@ -30,8 +32,10 @@ if (admins.length !== 1) throw new Error(`Se esperaba un unico administrador y h
 const actor = admins[0].user_id;
 
 const batch = (await import(pathToFileURL(path.resolve(batchModule)).href)).batch;
-const record = await readInfographic(infographicId, version);
-if (record.approval !== 'approved') throw new Error('La composicion no tiene aprobacion completa local');
+const record = resourceList
+  ? { resources: resourceList.map((entry) => { const [id, resourceVersion] = entry.split('@'); return { id, version: resourceVersion }; }) }
+  : await readInfographic(infographicId, version);
+if (!resourceList && record.approval !== 'approved') throw new Error('La composicion no tiene aprobacion completa local');
 const catalog = await loadMasterCatalog();
 const versionOf = (ref) => {
   const r = catalog.resources.find((x) => x.id === ref.id);
@@ -70,7 +74,7 @@ for (const r of ordered) {
   nodes.push({ r, bytes: upload, remoteSha: sha256(upload), derivative, visual, license });
 }
 const files = {};
-for (const format of ['horizontal', 'vertical']) {
+for (const format of resourceList ? [] : ['horizontal', 'vertical']) {
   const original = readFileSync(path.join(MASTER_DIRECTORY, 'infographics', record.id, record.version, record.formats[format].file));
   if (sha256(original) !== record.formats[format].sha256) problems.push(`SHA de composicion distinto: ${format}`);
   // Si el original no cabe en el limite de carga, se importa un PNG con los mismos pixeles.
@@ -82,7 +86,7 @@ for (const format of ['horizontal', 'vertical']) {
 if (mode === 'plan') {
   log('Actor:', actor, '| lote:', batch.id);
   for (const n of nodes) log(`${n.r.id}@${n.r.version}`, n.bytes.length, `visual=${n.visual?.state}`, `licencia=${n.license?.state}`);
-  for (const format of ['horizontal', 'vertical']) log(record.id, record.version, format, files[format].length);
+  for (const format of resourceList ? [] : ['horizontal', 'vertical']) log(record.id, record.version, format, files[format].length);
   log('Problemas:', problems.length ? problems : 'ninguno');
   process.exit(problems.length ? 1 : 0);
 }
@@ -140,6 +144,7 @@ for (const n of pending) {
   statements.push(`select public.admin_review_visual_master_version(${b64(n.r.id)}, ${b64(n.r.version)}, '${n.r.fingerprint}', 'license', 'verified', ${b64(trim(`Importado del catalogo local, evento ${when(n.license)}. ${n.license.identifier ?? ''}. ${n.license.evidence ?? n.license.note}`))});`);
 }
 if (statements.length) { adminSql(statements); log('Relaciones y decisiones registradas para', pending.length, 'recursos'); }
+if (resourceList) { log('IMPORTACION DE RECURSOS BASE COMPLETA (sin composicion)'); process.exit(0); }
 
 const { data: existing } = await client.rpc('service_get_visual_infographic', { p_actor: actor, p_id: record.id, p_version: record.version });
 let remote = Array.isArray(existing) ? existing[0] : existing;

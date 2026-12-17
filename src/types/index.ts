@@ -837,6 +837,49 @@ export type AssociatedInfographicPreview =
     height: number | null;
   };
 
+// Producción de la infografía de un borrador desde Admin (escenas, revisión y composición).
+export interface InfographicProductionScene {
+  id: string;
+  key: string;
+  format: InfographicPreviewFormat;
+  step: number;
+  version: string | null;
+  attempt: 'reserved' | 'registered' | 'failed' | null;
+  attemptedAt: string | null;
+  error: string | null;
+  visual: 'pending' | 'approved' | 'adjustments' | 'rejected' | null;
+  license: 'pending-verification' | 'verified' | 'rejected' | null;
+  eligible: boolean;
+  hasOriginal: boolean;
+}
+
+export interface InfographicProductionComposition {
+  id: string;
+  version: string;
+  name: string;
+  approval: 'pending' | 'approved' | 'rejected';
+  eligible: boolean;
+}
+
+export interface InfographicProductionState {
+  blogPostId: string;
+  plan: { title: string; subtitle: string | null; steps: { key: string; heading: string; detail: string; action: string }[] };
+  scenes: InfographicProductionScene[];
+  missingReferences: string[];
+  pendingImages: number;
+  canGenerate: boolean;
+  canCompose: boolean;
+  compositions: InfographicProductionComposition[];
+  checks: { id: string; label: string }[];
+}
+
+export interface InfographicProductionImage {
+  image: string;
+  width: number | null;
+  height: number | null;
+  approval?: string;
+}
+
 export interface SocialPostTarget {
   platform: SocialPostPlatform;
   status: SocialPostTargetStatus;

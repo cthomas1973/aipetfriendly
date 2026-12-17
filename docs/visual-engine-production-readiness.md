@@ -105,9 +105,16 @@ histórico (algunas describen el estado del 9 de diciembre).
   infografía aprobada por el administrador.
 - **Reel de blog:** el generador de reels admite artículos del blog, con portada o infografía a elección.
 - **Rendimiento:** el panel Admin carga bajo demanda y el precache del service worker bajó de ~13,6 a ~1,5 MB.
+- **Producción desde Admin (migración 080):** en cada borrador con plan visual, el panel «Producir la infografía»
+  (`InfographicProductionPanel`) cubre todo el flujo sin scripts: generar las escenas (botón con confirmación
+  de créditos; una llamada por escena, sin reintentos; `visual_scene_attempts` impide cobrar dos veces),
+  revisar y aprobar cada imagen, verificar su licencia con una declaración explícita, componer la infografía y
+  aprobarla con los criterios de dirección de arte. Después se vincula con «Elegir infografía aprobada». Las
+  acciones `production-*` viven en `api/admin/infographic-catalog.js` (lógica en `_infographic-production.js`).
+  Las referencias base se leen de producción; las que falten se importan con
+  `scripts/import-infographic-remote.mjs <plan|import> <modulo> --resources <id@version>...`.
 - **Pendientes:** aplicar con revisión humana los textos corregidos de 4 artículos, revisar `AI_IMAGE_MODEL`,
-  migración que no penalice candidatos por fallos de infraestructura, comprimir `public/landing/`, y que la
-  generación de escenas pueda lanzarse desde Admin (hoy es por script).
+  migración que no penalice candidatos por fallos de infraestructura y comprimir `public/landing/`.
 
 ### Estado previo (migraciones)
 

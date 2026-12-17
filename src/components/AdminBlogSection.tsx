@@ -4,6 +4,7 @@ import { attachBlogInfographic, deleteAdminBlogPost, fetchAdminBlogCandidatePool
 import { BlogEditorialAssets } from './BlogEditorialAssets';
 import { BlogPublicationPreview } from './BlogPublicationPreview';
 import { InfographicPlanPanel } from './InfographicPlanPanel';
+import { InfographicProductionPanel } from './InfographicProductionPanel';
 import { BlogCandidatePoolSummary, BlogRunTrace } from './BlogGenerationTrace';
 import { getGuidesSortedByDate } from '../data/petGuides';
 import type { BeneficioProducto, BlogCandidatePoolRow, BlogGenerationRun, BlogInfographicCandidate, BlogPost } from '../types';
@@ -338,6 +339,9 @@ export function AdminBlogSection() {
               blogPostId={row.id} hasAssociation={Boolean(row.editorialMetadata.visual_infographic)} />
             {!row.editorialMetadata.visual_infographic && (
               <InfographicPlanPanel plan={row.editorialMetadata.infographic_plan} pending={row.editorialMetadata.infographic_validation?.pending === true} />
+            )}
+            {!row.editorialMetadata.visual_infographic && row.editorialMetadata.infographic_plan?.status === 'proposed' && (
+              <InfographicProductionPanel key={row.id} blogPostId={row.id} />
             )}
           </div>
         )}

@@ -269,3 +269,5 @@ export async function scheduleInfographicSocialPost(client, actor, input) {
   if (typeof postId !== 'string' || !postId) throw new Error('No se pudo registrar la publicacion social');
   return postId;
 }
+
+export { rpc as serviceRpc, one as serviceOne, resource as serviceResource };

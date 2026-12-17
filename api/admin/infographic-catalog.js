@@ -5,6 +5,11 @@ import { bindInfographicResourceOriginal, listPublishedInfographics, registerRem
   reviewRemoteInfographic, scheduleInfographicSocialPost, listBlogInfographics, previewBlogInfographic,
   previewAssociatedInfographic, attachBlogInfographic, publishBlogInfographic, uploadInfographicOriginal,
   getBlogInfographicContext } from './_infographic-service.js';
+import { composeInfographic, generateScene, getProductionState, previewComposition, previewScene,
+  reviewScene } from './_infographic-production.js';
+
+// La generación de una escena con IA tarda ~25 s; se pide el máximo del plan Hobby.
+export const config = { maxDuration: 60 };
 
 export default async function handler(req, res) {
   if (req.method === 'GET') return publicInfographicHandler(req, res);
@@ -48,6 +53,21 @@ export default async function handler(req, res) {
     if (action === 'schedule-social') {
       const postId = await scheduleInfographicSocialPost(admin, user.id, input);
       return sendJson(res, 200, { success: true, postId });
+    }
+    if (typeof action === 'string' && action.startsWith('production-')) {
+      // Las decisiones de revisión usan la sesión del administrador: la base valida auth.uid().
+      const userClient = createClient(getEnvOrThrow('SUPABASE_URL'), getEnvOrThrow('VITE_SUPABASE_ANON_KEY'), {
+        auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } },
+      });
+      if (action === 'production-state') return sendJson(res, 200, await getProductionState(admin, user.id, input));
+      if (action === 'production-generate-scene') return sendJson(res, 200, await generateScene(admin, userClient, user.id, input));
+      if (action === 'production-preview-scene') return sendJson(res, 200, await previewScene(admin, user.id, input));
+      if (action === 'production-review-scene') {
+        await reviewScene(admin, userClient, user.id, input);
+        return sendJson(res, 200, { success: true });
+      }
+      if (action === 'production-compose') return sendJson(res, 200, await composeInfographic(admin, user.id, input));
+      if (action === 'production-preview-composition') return sendJson(res, 200, await previewComposition(admin, user.id, input));
     }
     const operations = {
       'bind-original': bindInfographicResourceOriginal,

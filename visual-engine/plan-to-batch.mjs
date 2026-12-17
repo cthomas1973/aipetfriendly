@@ -10,7 +10,7 @@ const SETTINGS = {
   clinic: 'la sala de espera o el mostrador de una veterinaria',
   other: 'un entorno cotidiano coherente con la acción',
 };
-const slug = (value) => String(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const slug = (value) => String(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export function planToBatch(plan, { articleId, articleName, batchId, consent }) {
   if (plan?.status !== 'proposed' || !Array.isArray(plan.steps) || plan.steps.length < 3) throw new Error('El plan visual no está listo para generar');

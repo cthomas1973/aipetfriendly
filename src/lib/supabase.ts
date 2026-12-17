@@ -61,6 +61,8 @@ import type {
   BlogInfographicCandidate,
   AssociatedInfographicPreview,
   InfographicPreviewFormat,
+  InfographicProductionImage,
+  InfographicProductionState,
   UserAccessLevel,
   VeterinaryClaimLanding,
   VeterinaryClaimPreview,
@@ -2870,6 +2872,56 @@ export async function previewAssociatedBlogInfographic(
     width: typeof result.width === 'number' ? result.width : null,
     height: typeof result.height === 'number' ? result.height : null,
   };
+}
+
+export async function fetchInfographicProduction(blogPostId: string): Promise<InfographicProductionState> {
+  const result = await infographicAdminRequest('production-state', { blogPostId });
+  if (!Array.isArray(result.scenes) || !Array.isArray(result.compositions) || !result.plan || typeof result.canCompose !== 'boolean') {
+    throw new Error('Estado de producción inválido.');
+  }
+  return result as unknown as InfographicProductionState;
+}
+
+export async function generateInfographicScene(input: {
+  blogPostId: string; sceneKey: string; format: InfographicPreviewFormat; regenerate?: boolean;
+}): Promise<void> {
+  await infographicAdminRequest('production-generate-scene', { ...input, confirmCredits: true });
+}
+
+export async function previewInfographicScene(input: { blogPostId: string; id: string; version: string }): Promise<InfographicProductionImage> {
+  const result = await infographicAdminRequest('production-preview-scene', input);
+  if (typeof result.image !== 'string' || !result.image) throw new Error('Vista previa inválida.');
+  return { image: `data:${typeof result.mime === 'string' ? result.mime : 'image/webp'};base64,${result.image}`,
+    width: typeof result.width === 'number' ? result.width : null, height: typeof result.height === 'number' ? result.height : null };
+}
+
+export async function reviewInfographicScene(input: {
+  blogPostId: string; id: string; version: string; kind: 'visual' | 'license';
+  state: 'approved' | 'adjustments' | 'rejected' | 'verified'; note?: string; declaration?: boolean;
+}): Promise<void> {
+  await infographicAdminRequest('production-review-scene', input);
+}
+
+export async function composeInfographic(blogPostId: string): Promise<{ id: string; version: string }> {
+  const result = await infographicAdminRequest('production-compose', { blogPostId });
+  if (typeof result.id !== 'string' || typeof result.version !== 'string') throw new Error('Composición inválida.');
+  return { id: result.id, version: result.version };
+}
+
+export async function previewInfographicComposition(input: {
+  blogPostId: string; id: string; version: string; format: InfographicPreviewFormat;
+}): Promise<InfographicProductionImage> {
+  const result = await infographicAdminRequest('production-preview-composition', input);
+  if (typeof result.image !== 'string' || !result.image) throw new Error('Vista previa inválida.');
+  return { image: `data:${typeof result.mime === 'string' ? result.mime : 'image/webp'};base64,${result.image}`,
+    width: typeof result.width === 'number' ? result.width : null, height: typeof result.height === 'number' ? result.height : null,
+    approval: typeof result.approval === 'string' ? result.approval : undefined };
+}
+
+export async function reviewInfographicComposition(input: {
+  id: string; version: string; state: 'approved' | 'rejected'; evidence: string; artDirectionChecks?: Record<string, boolean>;
+}): Promise<void> {
+  await infographicAdminRequest('review', input);
 }
 
 export async function attachBlogInfographic(input: { blogPostId: string; id: string; version: string }): Promise<void> {
